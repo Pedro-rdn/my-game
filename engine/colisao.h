@@ -46,22 +46,23 @@ inline Vec2 normalizado(Vec2 v) {
     return c > 1e-8f ? v / c : Vec2{0.0f, 0.0f};
 }
 
+inline Vec2 perpendicular(Vec2 v) { return {-v.y, v.x}; }
+inline Vec2 girar(Vec2 v, float radianos) {
+    float c = std::cos(radianos), s = std::sin(radianos);
+    return {v.x * c - v.y * s, v.x * s + v.y * c};
+}
+
 struct Aabb {
     Vec2 min, max;
 };
 
 // ------------------------------------------------------------------ camadas
+// O framework não conhece as camadas do seu jogo (parede, jogador, inimigo...):
+// defina-as no jogo como bits de um Mascara, ex.: constexpr Mascara PAREDE = 1u << 0;
 using Mascara = std::uint32_t;
 namespace camada {
-constexpr Mascara NENHUMA      = 0;
-constexpr Mascara PAREDE       = 1u << 0;
-constexpr Mascara JOGADOR      = 1u << 1;
-constexpr Mascara INIMIGO      = 1u << 2;
-constexpr Mascara TIRO_JOGADOR = 1u << 3;
-constexpr Mascara TIRO_INIMIGO = 1u << 4;
-constexpr Mascara GATILHO      = 1u << 5;
-constexpr Mascara ITEM         = 1u << 6;
-constexpr Mascara TODAS        = 0xFFFFFFFFu;
+constexpr Mascara NENHUMA = 0;
+constexpr Mascara TODAS   = 0xFFFFFFFFu;
 }  // namespace camada
 
 // -------------------------------------------------------------------- formas
@@ -120,7 +121,7 @@ struct Celulas {  // intervalo de células da grade que o corpo ocupa
 struct Corpo {
     Forma   forma = Forma::circulo(0.5f);
     Vec2    pos;
-    Mascara camada  = camada::PAREDE;  // o que este corpo é
+    Mascara camada  = camada::NENHUMA;  // o que este corpo é (defina no seu jogo)
     Mascara mascara = camada::TODAS;   // com o que ele quer colidir
     bool    sensor    = false;  // sem resposta física: só gera eventos (zonas, gatilhos)
     bool    notificar = false;  // participa de atualizarEventos()

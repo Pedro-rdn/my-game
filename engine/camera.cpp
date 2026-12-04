@@ -1,24 +1,32 @@
-#include "camera.h"
-#include "config.h"
+#include "engine/camera.h"
 #include <cmath>
 
-Camera3DInclinada::Camera3DInclinada() {
+namespace eng {
+
+Camera3DInclinada::Camera3DInclinada(const ConfigCamera& cfg) : cfg_(cfg) {
     foco_ = {0.0f, 0.0f, 0.0f};
-    cam_.position   = {0.0f, cfg::CAM_ALTURA, cfg::CAM_DISTANCIA};
-    cam_.target     = foco_;
-    cam_.up         = {0.0f, 1.0f, 0.0f};
-    cam_.fovy       = cfg::CAM_FOV;
+    cam_.up = {0.0f, 1.0f, 0.0f};
+    cam_.fovy = cfg_.fov;
     cam_.projection = CAMERA_PERSPECTIVE;
+    posicionar();
+}
+
+void Camera3DInclinada::posicionar() {
+    cam_.target = foco_;
+    cam_.position = {foco_.x, cfg_.altura, foco_.z + cfg_.distancia};
 }
 
 void Camera3DInclinada::seguir(Vector3 alvo, float dt) {
     // Suavização exponencial independente de framerate
-    float t = 1.0f - std::exp(-cfg::CAM_SUAVIZACAO * dt);
+    float t = 1.0f - std::exp(-cfg_.suavizacao * dt);
     foco_.x += (alvo.x - foco_.x) * t;
     foco_.z += (alvo.z - foco_.z) * t;
+    posicionar();
+}
 
-    cam_.target   = foco_;
-    cam_.position = {foco_.x, cfg::CAM_ALTURA, foco_.z + cfg::CAM_DISTANCIA};
+void Camera3DInclinada::teletransportar(Vector3 alvo) {
+    foco_ = {alvo.x, 0.0f, alvo.z};
+    posicionar();
 }
 
 bool Camera3DInclinada::mouseNoChao(Vector3& saida) const {
@@ -30,3 +38,5 @@ bool Camera3DInclinada::mouseNoChao(Vector3& saida) const {
              raio.position.z + raio.direction.z * t};
     return true;
 }
+
+}  // namespace eng

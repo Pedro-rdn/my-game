@@ -9,42 +9,83 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Debug)
 endif()
 
-# raylib baixado e compilado automaticamente (precisa de internet na 1a vez)
-include(FetchContent)
-set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(
-  raylib
-  GIT_REPOSITORY https://github.com/raysan5/raylib.git
-  GIT_TAG 5.5
-  GIT_SHALLOW TRUE
-)
-FetchContent_MakeAvailable(raylib)
+set(RAIZ ${CMAKE_CURRENT_SOURCE_DIR})
 
-file(GLOB_RECURSE FONTES CONFIGURE_DEPENDS src/*.cpp)
-add_executable(jogo ${FONTES})
-target_include_directories(jogo PRIVATE src)
-target_link_libraries(jogo PRIVATE raylib)
-
-# Caminho dos assets: absoluto em dev, relativo ao distribuir
-target_compile_definitions(jogo PRIVATE ASSETS_PATH="${CMAKE_CURRENT_SOURCE_DIR}/assets/")
-
-if(MSVC)
-  target_compile_options(jogo PRIVATE /W4)
-else()
-  target_compile_options(jogo PRIVATE -Wall -Wextra)
+# raylib baixado e compilado automaticamente (precisa de internet na 1a vez).
+# Se o seu projeto pai já definiu um alvo "raylib", ele é reaproveitado.
+if(NOT TARGET raylib)
+  include(FetchContent)
+  set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(
+    raylib
+    GIT_REPOSITORY https://github.com/raysan5/raylib.git
+    GIT_TAG 5.5
+    GIT_SHALLOW TRUE
+  )
+  FetchContent_MakeAvailable(raylib)
 endif()
 
-# Testes do sistema de colisão (não usam o raylib). Desligue com -DCOMPILAR_TESTES=OFF
-option(COMPILAR_TESTES "Compila os testes de colisao" ON)
+if(MSVC)
+  add_compile_options(/utf-8)  # os fontes são UTF-8
+endif()
+
+function(ativar_avisos alvo)
+  if(MSVC)
+    target_compile_options(${alvo} PRIVATE /W4)
+  else()
+    target_compile_options(${alvo} PRIVATE -Wall -Wextra)
+  endif()
+endfunction()
+
+# ============================================================== framework (engine/)
+# Nada aqui pode conhecer o jogo (a regra é conferida pelo teste "separacao").
+#
+# 1) colisão: matemática pura, não usa o raylib
+add_library(engine_colisao STATIC engine/colisao.cpp)
+target_include_directories(engine_colisao PUBLIC ${RAIZ})
+ativar_avisos(engine_colisao)
+
+# 2) o resto do framework: entidades, cena, câmera, loop...
+file(GLOB ENGINE_FONTES CONFIGURE_DEPENDS ${RAIZ}/engine/*.cpp)
+list(REMOVE_ITEM ENGINE_FONTES ${RAIZ}/engine/colisao.cpp)
+add_library(engine STATIC ${ENGINE_FONTES})
+target_link_libraries(engine PUBLIC engine_colisao raylib)
+ativar_avisos(engine)
+
+# ================================================================ o jogo (game/)
+file(GLOB GAME_FONTES CONFIGURE_DEPENDS ${RAIZ}/game/*.cpp)
+add_executable(jogo ${GAME_FONTES})
+target_link_libraries(jogo PRIVATE engine)
+ativar_avisos(jogo)
+
+# Caminho dos assets: absoluto em dev, relativo ao distribuir
+target_compile_definitions(jogo PRIVATE ASSETS_PATH="${RAIZ}/assets/")
+
+# ================================================================== testes (tests/)
+# Desligue com -DCOMPILAR_TESTES=OFF. Rodar: ctest --test-dir build -C Debug
+option(COMPILAR_TESTES "Compila os testes" ON)
 if(COMPILAR_TESTES)
   enable_testing()
-  add_executable(teste_colisao tests/test_colisao.cpp src/colisao.cpp)
-  target_include_directories(teste_colisao PRIVATE src)
-  if(MSVC)
-    target_compile_options(teste_colisao PRIVATE /W4)
-  else()
-    target_compile_options(teste_colisao PRIVATE -Wall -Wextra)
-  endif()
+
+  # colisão (não usa o raylib)
+  add_executable(teste_colisao tests/test_colisao.cpp)
+  target_link_libraries(teste_colisao PRIVATE engine_colisao)
+  ativar_avisos(teste_colisao)
   add_test(NAME colisao COMMAND teste_colisao)
+
+  # lógica do framework e do jogo, sem janela. Compila as fontes direto contra o
+  # raylib FALSO de tests/stub (o raylib de verdade não é usado aqui).
+  set(JOGO_SEM_MAIN ${GAME_FONTES})
+  list(REMOVE_ITEM JOGO_SEM_MAIN ${RAIZ}/game/main.cpp)
+  add_executable(teste_jogo tests/test_jogo.cpp ${ENGINE_FONTES} ${JOGO_SEM_MAIN}
+                 tests/stub/raylib_stub.cpp)
+  target_include_directories(teste_jogo PRIVATE ${RAIZ}/tests/stub ${RAIZ})
+  target_link_libraries(teste_jogo PRIVATE engine_colisao)
+  ativar_avisos(teste_jogo)
+  add_test(NAME jogo COMMAND teste_jogo)
+
+  # o framework não pode incluir nem citar o jogo
+  add_test(NAME separacao
+           COMMAND ${CMAKE_COMMAND} -DRAIZ=${RAIZ} -P ${RAIZ}/tests/verificar_separacao.cmake)
 endif()

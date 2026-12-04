@@ -1,6 +1,6 @@
 // Testes do sistema de colisão. Não precisa do raylib.
-// Compilar à mão:  g++ -std=c++17 -O2 -Isrc tests/test_colisao.cpp src/colisao.cpp -o teste_colisao
-#include "colisao.h"
+// Compilar à mão:  g++ -std=c++17 -O2 -I. tests/test_colisao.cpp engine/colisao.cpp -o teste_colisao
+#include "engine/colisao.h"
 
 #include <cmath>
 #include <cstdio>
@@ -8,6 +8,18 @@
 #include <vector>
 
 using namespace col;
+
+// Camadas só para os testes (o framework não define camadas de jogo)
+namespace cam {
+constexpr Mascara NENHUMA      = 0;
+constexpr Mascara PAREDE       = 1u << 0;
+constexpr Mascara JOGADOR      = 1u << 1;
+constexpr Mascara INIMIGO      = 1u << 2;
+constexpr Mascara TIRO_JOGADOR = 1u << 3;
+constexpr Mascara GATILHO      = 1u << 5;
+constexpr Mascara ITEM         = 1u << 6;
+constexpr Mascara TODAS        = 0xFFFFFFFFu;
+}  // namespace cam
 
 static int g_total = 0;
 static int g_falhas = 0;
@@ -27,8 +39,8 @@ static Corpo parede(Forma f, Vec2 pos) {
     Corpo c;
     c.forma = f;
     c.pos = pos;
-    c.camada = camada::PAREDE;
-    c.mascara = camada::NENHUMA;
+    c.camada = cam::PAREDE;
+    c.mascara = cam::NENHUMA;
     return c;
 }
 
@@ -36,8 +48,8 @@ static Corpo jogador(float raio, Vec2 pos) {
     Corpo c;
     c.forma = Forma::circulo(raio);
     c.pos = pos;
-    c.camada = camada::JOGADOR;
-    c.mascara = camada::PAREDE;
+    c.camada = cam::JOGADOR;
+    c.mascara = cam::PAREDE;
     return c;
 }
 
@@ -147,7 +159,7 @@ static void teste_mover() {
         Colisao w;
         w.criar(parede(Forma::caixa(1, 10), {5, 0}));
         Corpo fantasma = jogador(0.5f, {0, 0});
-        fantasma.mascara = camada::INIMIGO;
+        fantasma.mascara = cam::INIMIGO;
         Id f = w.criar(fantasma);
         VERIFICAR(perto(w.mover(f, {10, 0}).posFinal.x, 10.0f));
     }
@@ -207,9 +219,9 @@ static void teste_ids() {
 
     w.teletransportar(b, {100, 100});
     std::vector<Id> achados;
-    w.consultarArea({{99, 99}, {101, 101}}, camada::TODAS, achados);
+    w.consultarArea({{99, 99}, {101, 101}}, cam::TODAS, achados);
     VERIFICAR(achados.size() == 1 && achados[0] == b);
-    w.consultarArea({{-1, -1}, {1, 1}}, camada::TODAS, achados);
+    w.consultarArea({{-1, -1}, {1, 1}}, cam::TODAS, achados);
     VERIFICAR(achados.empty());
 
     w.limpar();
@@ -227,63 +239,63 @@ static void teste_raycast() {
     zona.sensor = true;
     Id z = w.criar(zona);
 
-    Impacto i = w.raycast({0, 0}, {1, 0}, 20, camada::PAREDE);
+    Impacto i = w.raycast({0, 0}, {1, 0}, 20, cam::PAREDE);
     VERIFICAR(i.acertou && i.id == p);
     VERIFICAR(perto(i.distancia, 4.5f) && perto(i.ponto.x, 4.5f));
     VERIFICAR(perto(i.normal.x, -1) && perto(i.normal.y, 0));
     VERIFICAR(perto(i.t, 4.5f / 20.0f));
 
-    i = w.raycast({0, 0}, {2, 0}, 20, camada::PAREDE);  // direção não normalizada
+    i = w.raycast({0, 0}, {2, 0}, 20, cam::PAREDE);  // direção não normalizada
     VERIFICAR(i.acertou && perto(i.distancia, 4.5f));
 
-    i = w.raycast({0, 0}, {1, 0}, 3, camada::PAREDE);   // curto demais
+    i = w.raycast({0, 0}, {1, 0}, 3, cam::PAREDE);   // curto demais
     VERIFICAR(!i.acertou && perto(i.distancia, 3.0f) && perto(i.ponto.x, 3.0f));
 
-    i = w.raycast({0, 0}, {1, 0}, 20, camada::PAREDE, p);  // ignorando a parede
+    i = w.raycast({0, 0}, {1, 0}, 20, cam::PAREDE, p);  // ignorando a parede
     VERIFICAR(!i.acertou);
 
-    i = w.raycast({0, 0}, {1, 0}, 20, camada::INIMIGO);    // máscara não enxerga paredes
+    i = w.raycast({0, 0}, {1, 0}, 20, cam::INIMIGO);    // máscara não enxerga paredes
     VERIFICAR(!i.acertou);
 
-    i = w.raycast({0, 0}, {1, 0}, 20, camada::TODAS);      // sensores são ignorados
+    i = w.raycast({0, 0}, {1, 0}, 20, cam::TODAS);      // sensores são ignorados
     VERIFICAR(i.acertou && i.id == p);
-    i = w.raycast({0, 0}, {1, 0}, 20, camada::TODAS, {}, true);
+    i = w.raycast({0, 0}, {1, 0}, 20, cam::TODAS, {}, true);
     VERIFICAR(i.acertou && i.id == z && perto(i.distancia, 1.0f));
 
-    i = w.raycast({0, 0}, {-1, 0}, 20, camada::PAREDE);    // para o outro lado
+    i = w.raycast({0, 0}, {-1, 0}, 20, cam::PAREDE);    // para o outro lado
     VERIFICAR(!i.acertou);
 
-    i = w.raycast({4.8f, 0}, {1, 0}, 5, camada::PAREDE);   // origem dentro da parede
+    i = w.raycast({4.8f, 0}, {1, 0}, 5, cam::PAREDE);   // origem dentro da parede
     VERIFICAR(i.acertou && i.t == 0.0f && i.id == p);
 
     // varredura de círculo: centro para em x = 4.5 - raio
-    i = w.varrerCirculo({0, 0}, {10, 0}, 0.5f, camada::PAREDE);
+    i = w.varrerCirculo({0, 0}, {10, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(i.acertou && perto(i.ponto.x, 4.0f) && perto(i.distancia, 4.0f));
     VERIFICAR(perto(i.normal.x, -1));
 
     // passando raspando no canto (arredondado): y = 1.3 está a 0.3 do canto, dentro do raio
     Colisao c;
     c.criar(parede(Forma::caixa(2, 2), {0, 0}));  // canto em (1, 1)
-    i = c.varrerCirculo({3, 1.3f}, {-6, 0}, 0.5f, camada::PAREDE);
+    i = c.varrerCirculo({3, 1.3f}, {-6, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(i.acertou && perto(i.ponto.x, 1.4f) && perto(i.normal.x, 0.8f) && perto(i.normal.y, 0.6f));
     // y = 1.6 passa a 0.6 do canto, fora do raio: não acerta
-    i = c.varrerCirculo({3, 1.6f}, {-6, 0}, 0.5f, camada::PAREDE);
+    i = c.varrerCirculo({3, 1.6f}, {-6, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(!i.acertou);
     // y = 1.45 passa por cima da face (dentro da faixa 1.5): acerta o canto, não a face
-    i = c.varrerCirculo({3, 1.45f}, {-6, 0}, 0.5f, camada::PAREDE);
+    i = c.varrerCirculo({3, 1.45f}, {-6, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(i.acertou && i.ponto.x > 1.0f);
     // vindo de cima, acerta a face de cima
-    i = c.varrerCirculo({0, 5}, {0, -10}, 0.5f, camada::PAREDE);
+    i = c.varrerCirculo({0, 5}, {0, -10}, 0.5f, cam::PAREDE);
     VERIFICAR(i.acertou && perto(i.ponto.y, 1.5f) && perto(i.normal.y, 1));
 
     // contra círculos
     Colisao d;
     Id alvo = d.criar(parede(Forma::circulo(1), {5, 0}));
-    i = d.varrerCirculo({0, 0}, {10, 0}, 0.5f, camada::PAREDE);
+    i = d.varrerCirculo({0, 0}, {10, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(i.acertou && i.id == alvo && perto(i.ponto.x, 3.5f) && perto(i.normal.x, -1));
-    i = d.varrerCirculo({0, 1.4f}, {10, 0}, 0.5f, camada::PAREDE);  // y=1.4 < 1.5: raspa
+    i = d.varrerCirculo({0, 1.4f}, {10, 0}, 0.5f, cam::PAREDE);  // y=1.4 < 1.5: raspa
     VERIFICAR(i.acertou);
-    i = d.varrerCirculo({0, 1.6f}, {10, 0}, 0.5f, camada::PAREDE);
+    i = d.varrerCirculo({0, 1.6f}, {10, 0}, 0.5f, cam::PAREDE);
     VERIFICAR(!i.acertou);
 
     // vários alvos: devolve o mais próximo
@@ -291,7 +303,7 @@ static void teste_raycast() {
     e.criar(parede(Forma::caixa(1, 4), {8, 0}));
     Id perto1 = e.criar(parede(Forma::caixa(1, 4), {3, 0}));
     e.criar(parede(Forma::caixa(1, 4), {12, 0}));
-    i = e.raycast({0, 0}, {1, 0}, 50, camada::PAREDE);
+    i = e.raycast({0, 0}, {1, 0}, 50, cam::PAREDE);
     VERIFICAR(i.acertou && i.id == perto1 && perto(i.distancia, 2.5f));
 }
 
@@ -300,8 +312,8 @@ static void teste_eventos() {
     std::printf("eventos\n");
     Colisao w;
     Corpo zona = parede(Forma::circulo(2), {10, 0});
-    zona.camada = camada::GATILHO;
-    zona.mascara = camada::JOGADOR;
+    zona.camada = cam::GATILHO;
+    zona.mascara = cam::JOGADOR;
     zona.sensor = true;
     zona.notificar = true;
     Id z = w.criar(zona);
@@ -344,13 +356,13 @@ static void teste_eventos() {
     // só um lado notifica; o outro não precisa ligar nada
     Colisao v;
     Corpo tiro = jogador(0.2f, {0, 0});
-    tiro.camada = camada::TIRO_JOGADOR;
-    tiro.mascara = camada::INIMIGO;
+    tiro.camada = cam::TIRO_JOGADOR;
+    tiro.mascara = cam::INIMIGO;
     tiro.notificar = true;
     Id t = v.criar(tiro);
     Corpo inimigo = jogador(0.5f, {0.4f, 0});
-    inimigo.camada = camada::INIMIGO;
-    inimigo.mascara = camada::NENHUMA;
+    inimigo.camada = cam::INIMIGO;
+    inimigo.mascara = cam::NENHUMA;
     Id i = v.criar(inimigo);
     const std::vector<Evento>& ev = v.atualizarEventos();
     VERIFICAR(ev.size() == 1 && ev[0].tipo == Evento::Tipo::Entrou && ev[0].a == t && ev[0].b == i);
@@ -359,11 +371,11 @@ static void teste_eventos() {
     Colisao u;
     Corpo x = jogador(0.5f, {0, 0});
     x.notificar = true;
-    x.mascara = camada::NENHUMA;
+    x.mascara = cam::NENHUMA;
     u.criar(x);
     Corpo y = jogador(0.5f, {0.2f, 0});
-    y.camada = camada::ITEM;
-    y.mascara = camada::NENHUMA;
+    y.camada = cam::ITEM;
+    y.mascara = cam::NENHUMA;
     u.criar(y);
     VERIFICAR(u.atualizarEventos().empty());
 }
@@ -407,7 +419,7 @@ static void teste_aleatorio_mover() {
         Vec2 p{U(rng) * 40.0f - 20.0f, U(rng) * 40.0f - 20.0f};
         if (!livre(obst, f, p)) continue;
         Corpo c = jogador(0.4f, p);
-        c.camada = camada::INIMIGO;
+        c.camada = cam::INIMIGO;
         ids.push_back(w.criar(c));
     }
 
@@ -448,7 +460,7 @@ static void teste_aleatorio_varredura() {
         float len = 0.5f + U(rng) * 6.0f;
         Vec2 delta{std::cos(ang) * len, std::sin(ang) * len};
 
-        Impacto s = w.varrerCirculo(origem, delta, raio, camada::PAREDE);
+        Impacto s = w.varrerCirculo(origem, delta, raio, cam::PAREDE);
 
         // força bruta: anda em passos pequenos e vê quando encosta
         const int N = static_cast<int>(len / 0.004f) + 1;
@@ -505,7 +517,7 @@ static void teste_aleatorio_consultas() {
         Vec2 c{U(rng) * 44.0f - 22.0f, U(rng) * 44.0f - 22.0f};
         float r = 0.2f + U(rng) * 4.0f;
         std::vector<Id> achados;
-        w.consultarCirculo(c, r, camada::PAREDE, achados);
+        w.consultarCirculo(c, r, cam::PAREDE, achados);
 
         int esperado = 0;
         Contato k;
@@ -519,7 +531,7 @@ static void teste_aleatorio_consultas() {
                 if (achados[i] == achados[j]) ++erros;
 
         Aabb area{{c.x - r, c.y - r}, {c.x + r, c.y + r}};
-        w.consultarArea(area, camada::PAREDE, achados);
+        w.consultarArea(area, cam::PAREDE, achados);
         int esperadoA = 0;
         for (const Corpo& o : obst) {
             Aabb b = aabbDe(o.forma, o.pos);

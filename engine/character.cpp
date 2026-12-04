@@ -1,0 +1,110 @@
+#include "engine/character.h"
+#include "engine/cena.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace eng {
+
+namespace {
+constexpr float kForcaEmpurrao = 5.0f;   // velocidade inicial do empurrão ao levar dano
+constexpr float kAtritoEmpurrao = 10.0f; // quão rápido o empurrão some
+constexpr float kDuracaoFlash = 0.1f;
+}  // namespace
+
+Character::Character(const Config& cfg, col::Vec2 pos)
+    : Entidade(pos), cfg_(cfg), vida_(cfg.vida) {}
+
+void Character::aoEntrar() {
+    col::Corpo c;
+    c.forma = col::Forma::circulo(cfg_.raio);
+    c.camada = cfg_.camada;
+    c.mascara = cfg_.mascara;
+    c.notificar = cfg_.notificar;
+    corpo_ = criarCorpo(c);
+
+    sprite_.textura = criarTexturaPlaceholder(cfg_.corSprite);
+    sprite_.tamanho = {cfg_.tamanhoSprite, cfg_.tamanhoSprite};
+}
+
+// ------------------------------------------------------------------- movimento
+col::ResultadoMovimento Character::deslocar(col::Vec2 delta) {
+    if (!corpo_.valido()) {
+        pos_ += delta;
+        col::ResultadoMovimento r;
+        r.posFinal = pos_;
+        return r;
+    }
+    col::ResultadoMovimento r = cena()->colisao().mover(corpo_, delta);
+    pos_ = r.posFinal;
+    return r;
+}
+
+col::ResultadoMovimento Character::andar(col::Vec2 direcao, float dt) {
+    return deslocar(direcao * (cfg_.velocidade * dt));
+}
+
+void Character::olharPara(col::Vec2 direcao) {
+    if (std::fabs(direcao.x) > 1e-3f) sprite_.espelhar = direcao.x < 0.0f;
+}
+
+void Character::atirar(col::Vec2 direcao, const ConfigTiro& tiro) {
+    direcao = col::normalizado(direcao);
+    if (direcao.x == 0.0f && direcao.y == 0.0f) return;
+    col::Vec2 origem = pos_ + direcao * (cfg_.raio + tiro.raio + 0.05f);
+    cena()->criar<Projetil>(origem, direcao, tiro);
+}
+
+// ------------------------------------------------------------------------ vida
+void Character::receberDano(float dano, col::Vec2 direcao) {
+    if (morto() || invulneravel_ > 0.0f || dano <= 0.0f) return;
+    vida_ = std::max(0.0f, vida_ - dano);
+    invulneravel_ = cfg_.tempoInvulneravel;
+    flashDano_ = kDuracaoFlash;
+    empurrar(col::normalizado(direcao) * kForcaEmpurrao);
+    if (morto()) aoMorrer();
+}
+
+void Character::curar(float quantidade) {
+    if (morto() || quantidade <= 0.0f) return;
+    vida_ = std::min(cfg_.vida, vida_ + quantidade);
+}
+
+// ------------------------------------------------------------------ atualização
+void Character::atualizar(float dt) {
+    invulneravel_ = std::max(0.0f, invulneravel_ - dt);
+    flashDano_ = std::max(0.0f, flashDano_ - dt);
+
+    if (impulso_.x != 0.0f || impulso_.y != 0.0f) {
+        deslocar(impulso_ * dt);
+        impulso_ = impulso_ * std::exp(-kAtritoEmpurrao * dt);
+        if (col::comprimento(impulso_) < 0.05f) impulso_ = col::Vec2{};
+    }
+}
+
+// ---------------------------------------------------------------------- desenho
+Color Character::tinta() const {
+    if (morto()) return Color{255, 255, 255, 70};
+    if (flashDano_ > 0.0f) return Color{255, 90, 90, 255};
+    if (invulneravel_ > 0.0f && (static_cast<int>(invulneravel_ * 20.0f) % 2) == 0)
+        return Color{255, 255, 255, 110};
+    return WHITE;
+}
+
+void Character::desenhar(const Camera3D& cam, float alpha) const {
+    col::Vec2 p = posInterpolada(alpha);
+    DrawCylinder(Vector3{p.x, 0.01f, p.y}, cfg_.raio, cfg_.raio, 0.01f, 16, Color{0, 0, 0, 90});
+    sprite_.desenhar(cam, Vector3{p.x, 0.0f, p.y}, tinta());
+}
+
+void Character::desenharHud(const Camera3D& cam) const {
+    if (!cfg_.mostrarBarraDeVida || morto() || vida_ >= cfg_.vida) return;
+    Vector2 s = GetWorldToScreen(Vector3{pos_.x, cfg_.tamanhoSprite + 0.3f, pos_.y}, cam);
+    const int largura = 34, altura = 5;
+    int x = static_cast<int>(s.x) - largura / 2;
+    int y = static_cast<int>(s.y);
+    DrawRectangle(x - 1, y - 1, largura + 2, altura + 2, Color{0, 0, 0, 180});
+    DrawRectangle(x, y, static_cast<int>(largura * (vida_ / cfg_.vida)), altura, RED);
+}
+
+}  // namespace eng

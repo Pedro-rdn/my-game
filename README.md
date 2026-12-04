@@ -1,12 +1,12 @@
-# Base do Jogo (raylib + C++17)
+# My Game (raylib + C++17)
 
-Esqueleto sem jogabilidade: janela, loop de passo fixo, câmera 3D inclinada,
-chão 3D e um sprite billboard 2D.
+Shooter top-down com cenário 3D e sprites 2D, em ondas de inimigos.
+O projeto é dividido em **framework** (`engine/`) e **conteúdo do jogo** (`game/`).
 
 ## Requisitos
 - CMake 3.20+, Git, compilador C++17
 - Linux: `sudo apt install build-essential cmake git libx11-dev libxrandr-dev libxinerama-dev libxi-dev libxext-dev libxcursor-dev mesa-common-dev`
-- Windows: Visual Studio com "Desktop development with C++"
+- Windows: Visual Studio com "Desktop development with C++" (ou MinGW + Ninja)
 - macOS: `xcode-select --install`
 
 ## Compilar e rodar
@@ -15,52 +15,92 @@ chão 3D e um sprite billboard 2D.
     ./build/jogo          # Windows: build\Debug\jogo.exe
 
 A primeira configuração baixa e compila o raylib (leva alguns minutos).
+Apague a pasta `build` se trocar de compilador.
+
+**Controles:** WASD anda, mouse mira, botão esquerdo atira, **F1** mostra as colisões,
+**R** reinicia depois de morrer.
 
 ## Estrutura
-- `src/main.cpp`    janela + loop de passo fixo com interpolação
-- `src/mundo.*`     simulação (`atualizar`) separada do desenho (`desenhar`)
-- `src/camera.*`    câmera inclinada que segue um alvo + raio do mouse no chão
-- `src/billboard.*` sprites 2D no mundo 3D (suporta atlas)
-- `src/colisao.*`   sistema de colisão 2D (não depende do raylib)
-- `src/config.h`    constantes (janela, câmera, passo fixo)
-- `tests/`          testes da colisão
-- `assets/`         coloque texturas/sons aqui (use `ASSETS_PATH "arquivo.png"`)
 
-## Colisão
-Tudo acontece no plano do chão: `Vec2{x, y}` = (X, Z) do mundo.
-No jogo, **F1** liga/desliga o desenho das formas de colisão e de um laser de mira
-(raycast) que para na primeira parede.
+    engine/   framework: não conhece o jogo
+    game/     conteúdo: jogador, inimigos, fase, HUD
+    tests/    testes (e um raylib falso para rodar a lógica sem janela)
+    assets/   texturas e sons (use ASSETS_PATH "arquivo.png")
 
-    col::Colisao colisao(2.0f);                    // tamanho da célula da grade
+**Regra de ouro:** `engine/` nunca inclui nada de `game/` nem usa o namespace `jogo`.
+O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vontade.
 
-    col::Corpo c;
-    c.forma   = col::Forma::circulo(0.45f);        // ou Forma::caixa(largura, altura)
-    c.pos     = {0, 0};
-    c.camada  = col::camada::JOGADOR;              // o que ele É
-    c.mascara = col::camada::PAREDE;               // com o que ele COLIDE
-    col::Id id = colisao.criar(c);
+### engine/ (namespace `eng`, colisão em `col`)
+| Arquivo | O que faz |
+|---|---|
+| `colisao.*` | Colisão 2D: círculos e caixas, grade espacial, `mover` com deslize, `varrerCirculo`, `raycast`, consultas, eventos Entrou/Ficou/Saiu. Não usa o raylib. |
+| `entidade.h` | `Entidade`: base de tudo que vive na cena (atualizar, desenhar, receberDano, aoColidir). |
+| `character.*` | `Character : Entidade`: vida, dano com invulnerabilidade e empurrão, corpo de colisão, movimento com deslize, sprite com sombra, barra de vida, disparo. **Jogador e inimigos herdam dele.** |
+| `projetil.*` | Projétil em linha reta (varredura: não atravessa paredes). |
+| `bloco.*` | Bloco sólido e imóvel (parede, pilar). |
+| `cena.*` | Dona das entidades e da colisão: ciclo de vida seguro, contatos, consultas por tipo, desenho ordenado. |
+| `camera.*` | Câmera inclinada que segue um alvo; mouse → ponto no chão. |
+| `billboard.*` | Sprites 2D no mundo 3D (atlas) e textura com liberação automática. |
+| `aplicacao.*` | Janela e loop de passo fixo com interpolação; o jogo implementa `eng::Jogo`. |
 
-    colisao.mover(id, {dx, dz});                   // para nas paredes e desliza
-    colisao.varrerCirculo(origem, delta, raio, mascara);  // tiros: nunca atravessam paredes
-    colisao.raycast(origem, direcao, alcance, mascara);   // mira, linha de visão
-    colisao.consultarCirculo(centro, raio, mascara, ids); // explosões
-    colisao.atualizarEventos();                    // Entrou / Ficou / Saiu (1x por passo)
+### game/ (namespace `jogo`)
+| Arquivo | O que faz |
+|---|---|
+| `config_jogo.h` | Camadas de colisão e números de balanceamento. |
+| `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma. |
+| `inimigo.*` | `Inimigo : Character`: persegue, mantém distância, circula e atira com linha de visão. `ConfigInimigo` define os tipos (`bandido`, `brutamontes`). |
+| `fase.*` | Arena (paredes, pilares) e ondas de inimigos. |
+| `meu_jogo.*` | `MeuJogo : eng::Jogo`: liga tudo e desenha o HUD. |
+| `main.cpp` | Abre a janela e roda o jogo. |
 
-Notas:
-- `sensor = true` cria uma zona que não bloqueia, só gera eventos (portas, armadilhas).
-- `notificar = true` faz o corpo participar dos eventos.
-- Em `mover`, varreduras e consultas, quem decide é a máscara de quem age.
-- `mover` só move o corpo indicado: inimigos não se empurram entre si (próximo passo).
-- Paredes formadas por vários blocos encostados podem dar um pequeno empurrão nas emendas;
-  para evitar, junte-as numa caixa só ao montar a sala.
-- Deslocamentos acima de ~100 unidades numa única chamada de `mover` podem atravessar
-  paredes finas. Para tiros rápidos use `varrerCirculo`.
+## Como estender
+
+**Novo inimigo** — só dados, em `game/inimigo.cpp`:
+
+    ConfigInimigo atirador() {
+        ConfigInimigo c;
+        c.vida = 2; c.velocidade = 2.5f; c.cadenciaTiro = 0.8f; c.cor = GREEN;
+        return c;
+    }
+    // e na Fase::lancarOnda():  cena_->criar<Inimigo>(pos, atirador());
+
+**Novo tipo de personagem** (comportamento diferente) — herde de `eng::Character`:
+
+    class Chefe : public eng::Character {
+    public:
+        Chefe(col::Vec2 pos) : Character(config(), pos) {}
+        void atualizar(float dt) override {
+            Character::atualizar(dt);          // timers e empurrão
+            // sua IA: andar(dir, dt), atirar(dir, tiro)...
+        }
+    };
+    cena.criar<Chefe>(col::Vec2{0, 0});
+
+**Nova camada de colisão** — em `game/config_jogo.h`: `constexpr col::Mascara ITEM = 1u << 3;`.
+
+**Outro jogo com o mesmo framework** — copie `engine/`, escreva suas classes
+(`eng::Jogo`, `Character`, ...) e chame `eng::executar(...)` no `main`.
+
+## Notas de colisão
+- Tudo acontece no plano do chão: `col::Vec2{x, y}` = (X, Z) do mundo.
+- Cada corpo tem `camada` (o que ele é) e `mascara` (com o que ele esbarra).
+- `sensor = true` cria uma zona que não bloqueia, só gera eventos.
+- Blocos de parede encostados podem dar um pequeno empurrão nas emendas; para salas
+  novas, junte-os numa caixa só.
+- Para tiros rápidos use `varrerCirculo` (o `mover` com deslocamentos acima de ~100
+  unidades pode atravessar paredes finas).
+- Personagens não têm busca de caminho: contornam obstáculos só deslizando por eles.
 
 ## Testes
 Compilados junto com o jogo (desligue com `-DCOMPILAR_TESTES=OFF`):
 
-    ./build/teste_colisao          # Windows: build\Debug\teste_colisao.exe
+    ctest --test-dir build -C Debug --output-on-failure
 
-ou, sem CMake nem raylib:
+| Teste | O que cobre |
+|---|---|
+| `colisao` | 95 verificações do sistema de colisão (inclui testes aleatórios). |
+| `jogo` | Entidades, Character, projéteis, IA, ondas e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Confere também que nenhuma textura vaza ao fechar a janela. |
+| `separacao` | `engine/` não depende de `game/`. |
 
-    g++ -std=c++17 -O2 -Isrc tests/test_colisao.cpp src/colisao.cpp -o teste_colisao
+O teste `jogo` valida a lógica, não o visual: como o raylib é falso, ele não mostra
+nada na tela. Para ver o jogo, rode `./build/jogo`.
