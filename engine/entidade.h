@@ -40,6 +40,10 @@ public:
     // Marca para remoção; a Cena apaga no fim do passo atual (é seguro chamar a qualquer hora).
     void destruir() { viva_ = false; }
 
+    // Põe a entidade (e o corpo de colisão) em outra posição, sem colidir pelo caminho e
+    // sem interpolar o desenho (nova sala, teleporte, spawn).
+    void teletransportar(col::Vec2 destino);
+
 protected:
     explicit Entidade(col::Vec2 pos) : pos_(pos), posAnt_(pos) {}
 

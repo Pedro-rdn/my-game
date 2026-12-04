@@ -41,16 +41,20 @@ endfunction()
 # ============================================================== framework (engine/)
 # Nada aqui pode conhecer o jogo (a regra é conferida pelo teste "separacao").
 #
-# 1) colisão: matemática pura, não usa o raylib
+# 1) partes puras (matemática e algoritmos): não usam o raylib
 add_library(engine_colisao STATIC engine/colisao.cpp)
 target_include_directories(engine_colisao PUBLIC ${RAIZ})
 ativar_avisos(engine_colisao)
 
-# 2) o resto do framework: entidades, cena, câmera, loop...
+add_library(engine_gerador STATIC engine/gerador_andar.cpp)
+target_include_directories(engine_gerador PUBLIC ${RAIZ})
+ativar_avisos(engine_gerador)
+
+# 2) o resto do framework: entidades, cena, portas, câmera, loop...
 file(GLOB ENGINE_FONTES CONFIGURE_DEPENDS ${RAIZ}/engine/*.cpp)
-list(REMOVE_ITEM ENGINE_FONTES ${RAIZ}/engine/colisao.cpp)
+list(REMOVE_ITEM ENGINE_FONTES ${RAIZ}/engine/colisao.cpp ${RAIZ}/engine/gerador_andar.cpp)
 add_library(engine STATIC ${ENGINE_FONTES})
-target_link_libraries(engine PUBLIC engine_colisao raylib)
+target_link_libraries(engine PUBLIC engine_colisao engine_gerador raylib)
 ativar_avisos(engine)
 
 # ================================================================ o jogo (game/)
@@ -74,6 +78,12 @@ if(COMPILAR_TESTES)
   ativar_avisos(teste_colisao)
   add_test(NAME colisao COMMAND teste_colisao)
 
+  # gerador de andares (não usa o raylib)
+  add_executable(teste_gerador tests/test_gerador.cpp)
+  target_link_libraries(teste_gerador PRIVATE engine_gerador)
+  ativar_avisos(teste_gerador)
+  add_test(NAME gerador COMMAND teste_gerador)
+
   # lógica do framework e do jogo, sem janela. Compila as fontes direto contra o
   # raylib FALSO de tests/stub (o raylib de verdade não é usado aqui).
   set(JOGO_SEM_MAIN ${GAME_FONTES})
@@ -81,7 +91,7 @@ if(COMPILAR_TESTES)
   add_executable(teste_jogo tests/test_jogo.cpp ${ENGINE_FONTES} ${JOGO_SEM_MAIN}
                  tests/stub/raylib_stub.cpp)
   target_include_directories(teste_jogo PRIVATE ${RAIZ}/tests/stub ${RAIZ})
-  target_link_libraries(teste_jogo PRIVATE engine_colisao)
+  target_link_libraries(teste_jogo PRIVATE engine_colisao engine_gerador)
   ativar_avisos(teste_jogo)
   add_test(NAME jogo COMMAND teste_jogo)
 

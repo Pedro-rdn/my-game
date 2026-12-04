@@ -25,6 +25,23 @@ ConfigInimigo brutamontes() {
     return c;
 }
 
+ConfigInimigo chefe() {
+    ConfigInimigo c;
+    c.vida = 30.0f;
+    c.velocidade = 2.6f;
+    c.raio = 0.9f;
+    c.tamanhoSprite = 3.2f;
+    c.cor = Color{200, 30, 30, 255};
+    c.cadenciaTiro = 0.9f;
+    c.danoTiro = 1.0f;
+    c.velocidadeTiro = 11.0f;
+    c.espalhamento = 0.12f;
+    c.alcanceTiro = 18.0f;
+    c.distanciaMinima = 4.0f;
+    c.distanciaIdeal = 6.0f;
+    return c;
+}
+
 eng::Character::Config Inimigo::criarConfig(const ConfigInimigo& c) {
     Config cfgChar;
     cfgChar.vida = c.vida;

@@ -1,6 +1,8 @@
 # My Game (raylib + C++17)
 
-Shooter top-down com cenário 3D e sprites 2D, em ondas de inimigos.
+Shooter top-down com cenário 3D e sprites 2D. Cada andar é um mapa de salas gerado
+proceduralmente: as portas trancam quando você entra, abrem quando os inimigos caem, e a sala
+mais distante guarda o chefe.
 O projeto é dividido em **framework** (`engine/`) e **conteúdo do jogo** (`game/`).
 
 ## Requisitos
@@ -18,12 +20,12 @@ A primeira configuração baixa e compila o raylib (leva alguns minutos).
 Apague a pasta `build` se trocar de compilador.
 
 **Controles:** WASD anda, mouse mira, botão esquerdo atira, **F1** mostra as colisões,
-**R** reinicia depois de morrer.
+**R** reinicia depois de morrer, **E** desce para o próximo andar depois de derrotar o chefe.
 
 ## Estrutura
 
     engine/   framework: não conhece o jogo
-    game/     conteúdo: jogador, inimigos, fase, HUD
+    game/     conteúdo: jogador, inimigos, andares, HUD
     tests/    testes (e um raylib falso para rodar a lógica sem janela)
     assets/   texturas e sons (use ASSETS_PATH "arquivo.png")
 
@@ -34,10 +36,12 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 | Arquivo | O que faz |
 |---|---|
 | `colisao.*` | Colisão 2D: círculos e caixas, grade espacial, `mover` com deslize, `varrerCirculo`, `raycast`, consultas, eventos Entrou/Ficou/Saiu. Não usa o raylib. |
-| `entidade.h` | `Entidade`: base de tudo que vive na cena (atualizar, desenhar, receberDano, aoColidir). |
+| `gerador_andar.*` | Gerador do mapa de um andar: salas numa grade ligadas por portas, em forma de árvore, com início e sala final. Não usa o raylib. |
+| `entidade.h` | `Entidade`: base de tudo que vive na cena (atualizar, desenhar, receberDano, aoColidir, teletransportar). |
 | `character.*` | `Character : Entidade`: vida, dano com invulnerabilidade e empurrão, corpo de colisão, movimento com deslize, sprite com sombra, barra de vida, disparo. **Jogador e inimigos herdam dele.** |
 | `projetil.*` | Projétil em linha reta (varredura: não atravessa paredes). |
 | `bloco.*` | Bloco sólido e imóvel (parede, pilar). |
+| `porta.*` | Porta que fecha (bloqueia como parede) e abre (passagem livre). |
 | `cena.*` | Dona das entidades e da colisão: ciclo de vida seguro, contatos, consultas por tipo, desenho ordenado. |
 | `camera.*` | Câmera inclinada que segue um alvo; mouse → ponto no chão. |
 | `billboard.*` | Sprites 2D no mundo 3D (atlas) e textura com liberação automática. |
@@ -46,11 +50,11 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 ### game/ (namespace `jogo`)
 | Arquivo | O que faz |
 |---|---|
-| `config_jogo.h` | Camadas de colisão e números de balanceamento. |
+| `config_jogo.h` | Camadas de colisão, tamanho das salas e números de balanceamento. |
 | `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma. |
 | `inimigo.*` | `Inimigo : Character`: persegue, mantém distância, circula e atira com linha de visão. `ConfigInimigo` define os tipos (`bandido`, `brutamontes`). |
-| `fase.*` | Arena (paredes, pilares) e ondas de inimigos. |
-| `meu_jogo.*` | `MeuJogo : eng::Jogo`: liga tudo e desenha o HUD. |
+| `andar.*` | Constrói cada sala do mapa gerado (paredes com vão, portas, obstáculos), tranca as portas ao entrar, faz os inimigos surgirem, abre ao limpar e guarda o chefe. Também desenha o minimapa. |
+| `meu_jogo.*` | `MeuJogo : eng::Jogo`: liga tudo, desce de andar e desenha o HUD. |
 | `main.cpp` | Abre a janela e roda o jogo. |
 
 ## Como estender
@@ -62,7 +66,7 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
         c.vida = 2; c.velocidade = 2.5f; c.cadenciaTiro = 0.8f; c.cor = GREEN;
         return c;
     }
-    // e na Fase::lancarOnda():  cena_->criar<Inimigo>(pos, atirador());
+    // e em Andar::ativar(): elenco.push_back(atirador());
 
 **Novo tipo de personagem** (comportamento diferente) — herde de `eng::Character`:
 
@@ -75,6 +79,24 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
         }
     };
     cena.criar<Chefe>(col::Vec2{0, 0});
+
+## Andares procedurais
+- O mesmo `(semente, número do andar)` gera sempre o mesmo andar (mesmo entre Windows, Linux e macOS).
+- O mapa é uma árvore de salas: sempre há caminho entre quaisquer duas, e duas salas coladas
+  sempre têm porta entre elas. A sala **final** é a mais distante do início, sempre um beco sem saída.
+- Cada sala sorteia um **modelo de obstáculos** (vazia, pilares, coberturas, pilar central, muros),
+  espelhado ao acaso. Os modelos ficam longe do meio das paredes para nunca bloquear uma porta;
+  um teste confere que de qualquer porta se chega a todas as outras e a todos os pontos de surgimento.
+- Ao passar da margem de uma sala nova, as portas dela trancam e os inimigos surgem longe de você.
+  Ao derrotar todos, as portas abrem e você recupera 1 de vida.
+- A sala final tem o chefe e capangas. Derrotá-lo mostra "aperte E para descer".
+- A dificuldade sobe a cada andar (+1 sala até 12, +1 inimigo por sala, +20% de vida dos inimigos).
+- Ajustes em `game/config_jogo.h` (tamanho das salas, quantidade de salas, curas) e em
+  `game/andar.cpp` (modelos de obstáculos em `kModelos`).
+
+**Nova sala/modelo** — acrescente uma linha em `kModelos` (`game/andar.cpp`):
+
+    {2, {{-4, 0, 1, 6, 2}, {4, 0, 1, 6, 2}}},   // x, z, largura, profundidade, altura
 
 **Nova camada de colisão** — em `game/config_jogo.h`: `constexpr col::Mascara ITEM = 1u << 3;`.
 
@@ -99,7 +121,8 @@ Compilados junto com o jogo (desligue com `-DCOMPILAR_TESTES=OFF`):
 | Teste | O que cobre |
 |---|---|
 | `colisao` | 95 verificações do sistema de colisão (inclui testes aleatórios). |
-| `jogo` | Entidades, Character, projéteis, IA, ondas e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Confere também que nenhuma textura vaza ao fechar a janela. |
+| `gerador` | Regras do mapa (árvore conectada, portas simétricas, sala final) em milhares de andares. |
+| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Confere também que nenhuma textura vaza ao fechar a janela. |
 | `separacao` | `engine/` não depende de `game/`. |
 
 O teste `jogo` valida a lógica, não o visual: como o raylib é falso, ele não mostra

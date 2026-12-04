@@ -1,8 +1,9 @@
-// Testes da lógica do framework (entidades, Character, projéteis, Cena) e do conteúdo do
-// jogo (jogador, inimigos, ondas), sem janela: usam o raylib falso de tests/stub.
+// Testes da lógica do framework (entidades, Character, projéteis, Cena, portas) e do
+// conteúdo do jogo (jogador, inimigos, andares gerados), sem janela: usam o raylib falso
+// de tests/stub.
 // Compilar à mão (da raiz do projeto, tudo numa linha):
 //   g++ -std=c++17 -O1 -Itests/stub -I. tests/test_jogo.cpp engine/*.cpp game/jogador.cpp
-//       game/inimigo.cpp game/fase.cpp game/meu_jogo.cpp tests/stub/raylib_stub.cpp -o teste_jogo
+//       game/inimigo.cpp game/andar.cpp game/meu_jogo.cpp tests/stub/raylib_stub.cpp -o teste_jogo
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -12,9 +13,10 @@
 #include "engine/bloco.h"
 #include "engine/cena.h"
 #include "engine/character.h"
+#include "engine/porta.h"
 #include "engine/projetil.h"
+#include "game/andar.h"
 #include "game/config_jogo.h"
-#include "game/fase.h"
 #include "game/inimigo.h"
 #include "game/jogador.h"
 #include "game/meu_jogo.h"
@@ -22,18 +24,21 @@
 static int g_total = 0;
 static int g_falhas = 0;
 
-#define VERIFICAR(cond)                                                      \
-    do {                                                                     \
-        ++g_total;                                                           \
-        if (!(cond)) {                                                       \
-            ++g_falhas;                                                      \
-            std::printf("  FALHOU %s:%d: %s\n", __FILE__, __LINE__, #cond);  \
-        }                                                                    \
+#define VERIFICAR(cond)                                                          \
+    do {                                                                         \
+        ++g_total;                                                               \
+        if (!(cond)) {                                                           \
+            ++g_falhas;                                                          \
+            if (g_falhas <= 25)                                                  \
+                std::printf("  FALHOU %s:%d: %s\n", __FILE__, __LINE__, #cond);  \
+        }                                                                        \
     } while (0)
 
 static bool perto(float a, float b, float eps = 1e-3f) { return std::fabs(a - b) <= eps; }
 
 static const float DT = 1.0f / 60.0f;
+
+using jogo::Andar;
 
 // ------------------------------------------------------------ entidades de teste
 // Personagem parado, sem IA, na camada dos inimigos: alvo previsível para os tiros.
@@ -91,20 +96,20 @@ private:
     float raio_;
 };
 
-// Cena + fase + jogador prontos.
+// Cena + andar + jogador prontos.
 struct Mundo {
-    eng::Cena   cena;
-    jogo::Fase  fase;
+    eng::Cena      cena;
+    Andar          andar;
     jogo::Jogador* j;
-    explicit Mundo(unsigned semente = 1) : cena(semente) {
-        j = fase.iniciar(cena);
+    explicit Mundo(unsigned semente = 1, int numeroDoAndar = 1) : cena(semente) {
+        j = andar.iniciar(cena, numeroDoAndar, semente);
         cena.atualizar(DT);  // as entidades criadas entram na cena
     }
 };
 
-static void rodar(Mundo& m, int quadros, bool comFase = false) {
+static void rodar(Mundo& m, int quadros, bool comAndar = false) {
     for (int i = 0; i < quadros; ++i) {
-        if (comFase) m.fase.atualizar(DT);
+        if (comAndar) m.andar.atualizar();
         m.cena.atualizar(DT);
     }
 }
@@ -124,7 +129,47 @@ static void matarInimigos(Mundo& m) {
     m.cena.paraCada<jogo::Inimigo>([](jogo::Inimigo& i) { i.receberDano(1000.0f, col::Vec2{}); });
 }
 
-// ------------------------------------------------------------------------- testes
+// Derrota tudo e deixa o andar processar (portas abrem, sala vira Limpa).
+static void liberarSala(Mundo& m) {
+    for (int k = 0; k < 6; ++k) {
+        if (m.andar.inimigosRestantes() > 0) matarInimigos(m);
+        rodar(m, 2, true);
+    }
+}
+
+static int vizinhoDe(const Andar& a, int i, int lado) {
+    const auto& s = a.salas();
+    for (std::size_t k = 0; k < s.size(); ++k)
+        if (s[k].layout.gx == s[i].layout.gx + eng::ladoDx(lado) &&
+            s[k].layout.gy == s[i].layout.gy + eng::ladoDy(lado))
+            return static_cast<int>(k);
+    return -1;
+}
+
+static int primeiroLado(const Andar::Sala& s) {
+    for (int l = 0; l < eng::kLados; ++l)
+        if (s.layout.conexao[l]) return l;
+    return -1;
+}
+
+static bool livre(eng::Cena& c, col::Vec2 p) {
+    std::vector<col::Id> v;
+    c.colisao().consultarCirculo(p, 0.45f, jogo::camada::PAREDE, v);
+    return v.empty();
+}
+
+static int contarPortasFechadas(const Andar& a) {
+    int n = 0;
+    for (const Andar::Sala& s : a.salas())
+        for (int l = 0; l < eng::kLados; ++l)
+            if (s.portas[l] && s.portas[l]->fechada()) ++n;
+    return n;  // cada porta aparece uma vez por sala que a usa
+}
+
+static const char* const kNomesLado[] = {"Norte", "Leste", "Sul", "Oeste"};
+static const int kTeclaDoLado[] = {KEY_W, KEY_D, KEY_S, KEY_A};
+
+// ------------------------------------------------------------- framework: cena
 static void teste_ciclo_de_vida() {
     std::printf("cena: ciclo de vida\n");
     comecar();
@@ -165,6 +210,57 @@ static void teste_ciclo_de_vida() {
     VERIFICAR(stub::texturasVivas == 0);
 }
 
+static void teste_porta() {
+    std::printf("porta: fecha bloqueando, abre liberando\n");
+    comecar();
+    eng::Cena c;
+    auto* p = c.criar<eng::Porta>(col::Vec2{5, 0}, 2.0f, 4.0f, 2.5f, GRAY, jogo::camada::PAREDE);
+    VERIFICAR(!p->fechada());  // nasce aberta
+    VERIFICAR(c.colisao().raycast({0, 0}, {1, 0}, 20, jogo::camada::PAREDE).acertou == false);
+
+    p->fechar();
+    VERIFICAR(p->fechada());
+    col::Impacto i = c.colisao().raycast({0, 0}, {1, 0}, 20, jogo::camada::PAREDE);
+    VERIFICAR(i.acertou && perto(i.distancia, 4.0f));  // face em x = 4
+    p->fechar();                                        // repetir não duplica o corpo
+    int corpos = 0;
+    c.colisao().paraCadaCorpo([&](col::Id, const col::Corpo&) { ++corpos; });
+    VERIFICAR(corpos == 1);
+
+    p->abrir();
+    VERIFICAR(!p->fechada());
+    VERIFICAR(!c.colisao().raycast({0, 0}, {1, 0}, 20, jogo::camada::PAREDE).acertou);
+    p->abrir();                                          // abrir de novo não quebra
+    p->fechar();
+    VERIFICAR(c.colisao().raycast({0, 0}, {1, 0}, 20, jogo::camada::PAREDE).acertou);
+
+    // projétil que está no vão quando a porta fecha é detido por ela
+    p->abrir();
+    c.criar<eng::Projetil>(col::Vec2{5, 0}, col::Vec2{1, 0},
+                           eng::ConfigTiro{1.0f, 20.0f, 0.12f, 30.0f, jogo::camada::PAREDE, RED});
+    c.atualizar(DT);                                // o projétil entra na cena
+    VERIFICAR(c.contar<eng::Projetil>() == 1);
+    p->fechar();
+    c.atualizar(DT);                                // bate na porta e some (a Cena o apaga)
+    VERIFICAR(c.contar<eng::Projetil>() == 0);
+}
+
+static void teste_teletransportar() {
+    std::printf("entidade: teletransportar move corpo e posicao sem interpolar\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{3.0f, -2.0f});
+    VERIFICAR(perto(m.j->pos().x, 3.0f) && perto(m.j->pos().y, -2.0f));
+    VERIFICAR(perto(m.j->posInterpolada(0.0f).x, 3.0f));  // sem "deslizar" desde a posição antiga
+    VERIFICAR(perto(m.cena.colisao().obter(m.j->corpo())->pos.x, 3.0f));
+    m.j->definirVida(2.5f);
+    VERIFICAR(perto(m.j->vida(), 2.5f));
+    m.j->definirVida(999.0f);
+    VERIFICAR(perto(m.j->vida(), m.j->vidaMaxima()));
+    m.j->definirVida(-3.0f);
+    VERIFICAR(perto(m.j->vida(), 0.0f));
+}
+
 static void teste_interpolacao() {
     std::printf("posicao interpolada\n");
     comecar();
@@ -178,20 +274,28 @@ static void teste_interpolacao() {
     VERIFICAR(perto(m.j->posInterpolada(0.5f).x, passo * 0.5f, 1e-4f));
 }
 
+// ------------------------------------------------------------- jogador e combate
 static void teste_jogador_andar() {
     std::printf("jogador: anda, para na parede e desliza\n");
     comecar();
     Mundo m;
-    stub::teclas[KEY_S] = true;      // +z: a cobertura baixa está em z = 5.5 .. 6.5
-    rodar(m, 180);
-    VERIFICAR(perto(m.j->pos().y, 5.5f - jogo::cfg::JOGADOR_RAIO, 0.01f));
-    VERIFICAR(perto(m.j->pos().x, 0.0f, 0.01f));
+    const float parede = jogo::cfg::SALA_PROFUNDIDADE * 0.5f;  // face interna da parede Sul
+    stub::teclas[KEY_D] = true;
+    rodar(m, 55);  // sai do eixo da porta (centro da parede) para bater em parede cheia
+    stub::teclas[KEY_D] = false;
+    const float x0 = m.j->pos().x;
+    VERIFICAR(x0 > 5.0f);
 
-    stub::teclas[KEY_D] = true;      // diagonal contra a parede: desliza para a direita
+    stub::teclas[KEY_S] = true;
+    rodar(m, 180);
+    VERIFICAR(perto(m.j->pos().y, parede - jogo::cfg::JOGADOR_RAIO, 0.01f));
+    VERIFICAR(perto(m.j->pos().x, x0, 0.01f));
+
+    stub::teclas[KEY_D] = true;  // diagonal contra a parede: desliza para a direita
     rodar(m, 20);
     float esperado = 20 * (0.70710678f * jogo::cfg::JOGADOR_VELOCIDADE * DT);
-    VERIFICAR(perto(m.j->pos().x, esperado, 0.05f));
-    VERIFICAR(perto(m.j->pos().y, 5.5f - jogo::cfg::JOGADOR_RAIO, 0.01f));
+    VERIFICAR(perto(m.j->pos().x, x0 + esperado, 0.05f));
+    VERIFICAR(perto(m.j->pos().y, parede - jogo::cfg::JOGADOR_RAIO, 0.01f));
 }
 
 static void teste_tiro_acerta_alvo() {
@@ -212,20 +316,24 @@ static void teste_tiro_para_na_parede() {
     std::printf("tiro: nunca atravessa a parede\n");
     comecar();
     Mundo m;
-    m.j->definirMira(col::Vec2{0, -10});     // cobertura em z = -6.5 .. -5.5
+    stub::teclas[KEY_D] = true;
+    rodar(m, 60);  // fora do eixo da porta
+    stub::teclas[KEY_D] = false;
+    const float x = m.j->pos().x;
+    m.j->definirMira(col::Vec2{x, 30});     // atira para o Sul: parede em z = 8
     stub::mouse[MOUSE_BUTTON_LEFT] = true;
-    float minZ = 1e9f;
+    float maxZ = -1e9f;
     int vistos = 0;
     for (int i = 0; i < 150; ++i) {
         rodar(m, 1);
         m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) {
-            minZ = std::min(minZ, p.pos().y);
+            maxZ = std::max(maxZ, p.pos().y);
             ++vistos;
         });
     }
     VERIFICAR(vistos > 50);
-    VERIFICAR(minZ > -5.5f);   // o centro do tiro nunca passa da face da parede
-    VERIFICAR(minZ < -5.0f);   // mas chega perto dela
+    VERIFICAR(maxZ < 8.0f);   // o centro do tiro nunca passa da face da parede
+    VERIFICAR(maxZ > 7.0f);   // mas chega perto dela
     stub::mouse[MOUSE_BUTTON_LEFT] = false;
     rodar(m, 30);
     VERIFICAR(m.cena.contar<eng::Projetil>() == 0);
@@ -252,7 +360,7 @@ static void teste_inimigo_ataca() {
     std::printf("inimigo: se aproxima, mantem distancia e atira\n");
     comecar();
     Mundo m;
-    auto* e = m.cena.criar<jogo::Inimigo>(col::Vec2{12, 0}, jogo::bandido());
+    auto* e = m.cena.criar<jogo::Inimigo>(col::Vec2{8, 3}, jogo::bandido());
     float v0 = m.j->vida();
     int maxProj = 0;
     for (int i = 0; i < 600; ++i) {
@@ -269,7 +377,7 @@ static void teste_jogador_morre() {
     std::printf("jogador: morre sem sumir, para de agir e os inimigos o deixam em paz\n");
     comecar();
     Mundo m;
-    m.cena.criar<jogo::Inimigo>(col::Vec2{12, 0}, jogo::bandido());
+    m.cena.criar<jogo::Inimigo>(col::Vec2{8, 3}, jogo::bandido());
     for (int i = 0; i < 20 && !m.j->morto(); ++i) {
         m.j->receberDano(1.0f, col::Vec2{0, 0});
         rodar(m, 60);
@@ -295,7 +403,7 @@ static void teste_inimigos_nao_se_sobrepoem() {
     std::printf("inimigos: nao se sobrepoem\n");
     comecar();
     Mundo m;
-    const col::Vec2 pontos[] = {{14, 10}, {15, 10}, {14, 11}, {15, 11}, {13, 10}, {13, 11}};
+    const col::Vec2 pontos[] = {{7, 3}, {8, 3}, {7, 4}, {8, 4}, {6, 3}, {6, 4}};
     for (const col::Vec2& p : pontos) m.cena.criar<jogo::Inimigo>(p, jogo::bandido());
     float menor = 1e9f;
     for (int i = 0; i < 300; ++i) {
@@ -309,106 +417,391 @@ static void teste_inimigos_nao_se_sobrepoem() {
     VERIFICAR(menor >= 0.9f - 0.01f);  // 2 raios de 0.45
 }
 
-static void teste_ondas() {
-    std::printf("fase: ondas, brutamontes, cura e limite\n");
-    comecar();
-    Mundo m;
-    rodar(m, 70, true);  // a primeira onda vem depois de 1 s
-    VERIFICAR(m.fase.onda() == 1);
-    VERIFICAR(m.fase.inimigosRestantes() == 3);  // 2 + onda
-
-    m.j->receberDano(2.0f, col::Vec2{});
-    float vida = m.j->vida();
-    matarInimigos(m);
-    m.cena.atualizar(DT);
-    VERIFICAR(m.fase.inimigosRestantes() == 0);
-    m.fase.atualizar(DT);                         // onda limpa: cura
-    VERIFICAR(perto(m.j->vida(), vida + jogo::cfg::CURA_POR_ONDA));
-    m.fase.atualizar(DT);
-    VERIFICAR(perto(m.j->vida(), vida + jogo::cfg::CURA_POR_ONDA));  // só uma vez
-
-    rodar(m, 160, true);  // espera entre ondas
-    VERIFICAR(m.fase.onda() == 2 && m.fase.inimigosRestantes() == 4);
-
-    matarInimigos(m);
-    rodar(m, 160, true);
-    VERIFICAR(m.fase.onda() == 3 && m.fase.inimigosRestantes() == 5);
-    int brutos = 0;
-    m.cena.paraCada<jogo::Inimigo>([&](jogo::Inimigo& e) {
-        if (e.config().vida == 8.0f) ++brutos;
-    });
-    VERIFICAR(brutos == 1);  // a cada 3 ondas, um brutamontes
-
-    for (int k = 0; k < 7; ++k) {
-        matarInimigos(m);
-        rodar(m, 160, true);
-    }
-    VERIFICAR(m.fase.onda() >= 9);
-    VERIFICAR(m.fase.inimigosRestantes() == jogo::cfg::MAX_INIMIGOS);  // limite
-}
-
-static void teste_jogador_morto_para_as_ondas() {
-    std::printf("fase: sem ondas novas com o jogador morto\n");
-    comecar();
-    Mundo m;
-    rodar(m, 70, true);
-    VERIFICAR(m.fase.onda() == 1);
-    for (int i = 0; i < 20 && !m.j->morto(); ++i) {
-        m.j->receberDano(1.0f, col::Vec2{});
-        rodar(m, 60, true);
-    }
-    VERIFICAR(m.j->morto());
-    matarInimigos(m);
-    int onda = m.fase.onda();
-    rodar(m, 400, true);
-    VERIFICAR(m.fase.onda() == onda && m.fase.inimigosRestantes() == 0);
-}
-
-static void teste_pontos_de_spawn() {
-    std::printf("fase: pontos de spawn livres\n");
-    comecar();
-    Mundo m;
-    for (const col::Vec2& p : jogo::Fase::pontosDeSpawn()) {
-        std::vector<col::Id> achados;
-        m.cena.colisao().consultarCirculo(p, 1.0f, col::camada::TODAS, achados);
-        VERIFICAR(achados.empty());
-    }
-    VERIFICAR(static_cast<int>(jogo::Fase::pontosDeSpawn().size()) >= jogo::cfg::MAX_INIMIGOS);
-}
-
 static void teste_eventos_de_contato() {
     std::printf("cena: contatos chegam em aoColidir\n");
     comecar();
     Mundo m;
-    auto* z = m.cena.criar<Zona>(col::Vec2{10, 0}, 2.0f);
+    auto* z = m.cena.criar<Zona>(col::Vec2{5, 0}, 1.5f);
     m.cena.atualizar(DT);
     VERIFICAR(z->n[0] == 0);
     stub::teclas[KEY_D] = true;
-    rodar(m, 100);  // o jogador entra na zona
-    VERIFICAR(z->n[0] == 1);
+    rodar(m, 100);  // o jogador atravessa a zona e para depois dela
+    VERIFICAR(z->n[0] == 1 && z->n[2] == 1);
     VERIFICAR(z->n[1] > 0);
     VERIFICAR(dynamic_cast<jogo::Jogador*>(z->ultimo) != nullptr);
     stub::teclas[KEY_D] = false;
     stub::teclas[KEY_A] = true;
-    rodar(m, 200);  // atravessa e sai pelo outro lado
-    VERIFICAR(z->n[2] == 1);
+    rodar(m, 200);  // volta atravessando a zona de novo
+    VERIFICAR(z->n[0] == 2 && z->n[2] == 2);
 }
 
 static void teste_desenho() {
-    std::printf("cena: desenho nao quebra\n");
+    std::printf("cena e andar: desenho nao quebra\n");
     comecar();
     Mundo m;
-    m.cena.criar<jogo::Inimigo>(col::Vec2{12, 0}, jogo::bandido());
+    m.cena.criar<jogo::Inimigo>(col::Vec2{8, 3}, jogo::bandido());
     rodar(m, 30);
     Camera3D cam{};
     cam.position = {0, 14, 10};
     stub::chamadasDeDesenho = 0;
+    m.andar.desenharChao();
     m.cena.desenhar(cam, 0.5f);
     m.cena.desenharHud(cam);
     m.cena.desenharColisoes();
-    VERIFICAR(stub::chamadasDeDesenho > 10);
+    m.andar.desenharMinimapa(1260, 20);
+    VERIFICAR(stub::chamadasDeDesenho > 30);
 }
 
+// ------------------------------------------------------------------- andares
+static void teste_estrutura_do_andar() {
+    std::printf("andar: salas, portas e paredes batem com o layout\n");
+    for (int numero = 1; numero <= 8; ++numero) {
+        for (unsigned semente = 1; semente <= 25; ++semente) {
+            comecar();
+            Mundo m(semente, numero);
+            const auto& salas = m.andar.salas();
+            const int n = static_cast<int>(salas.size());
+            VERIFICAR(n == Andar::quantidadeDeSalas(numero));
+            VERIFICAR(salas[0].estado == Andar::Estado::Limpa);
+            VERIFICAR(perto(m.j->pos().x, 0.0f) && perto(m.j->pos().y, 0.0f));
+            VERIFICAR(m.andar.salaDoJogador() == 0);
+            VERIFICAR(m.andar.totalSalas() == n - 1 && m.andar.salasLimpas() == 0);
+
+            int arestas = 0;
+            for (int i = 0; i < n; ++i) {
+                for (int lado = 0; lado < eng::kLados; ++lado) {
+                    eng::Porta* p = salas[i].portas[lado];
+                    VERIFICAR((p != nullptr) == salas[i].layout.conexao[lado]);
+                    if (!p) continue;
+                    ++arestas;
+                    VERIFICAR(!p->fechada());
+                    const int j = vizinhoDe(m.andar, i, lado);
+                    VERIFICAR(j >= 0 && salas[j].portas[eng::ladoOposto(lado)] == p);  // dividida
+                    if (j >= 0) {  // a porta fica na metade do caminho entre as duas salas
+                        VERIFICAR(perto(p->pos().x, (salas[i].centro.x + salas[j].centro.x) * 0.5f));
+                        VERIFICAR(perto(p->pos().y, (salas[i].centro.y + salas[j].centro.y) * 0.5f));
+                    }
+                }
+            }
+            VERIFICAR(arestas == 2 * (n - 1));
+            VERIFICAR(m.cena.contar<eng::Porta>() == n - 1);
+            VERIFICAR(contarPortasFechadas(m.andar) == 0);
+
+            // o início é a única sala sem inimigos e sem obstáculos; as outras ficam em volta
+            VERIFICAR(m.andar.inimigosRestantes() == 0);
+        }
+    }
+}
+
+static void teste_determinismo_do_andar() {
+    std::printf("andar: mesma semente, mesmo mundo\n");
+    auto impressao = [](unsigned semente, int numero) {
+        comecar();
+        Mundo m(semente, numero);
+        double soma = 0.0;
+        int corpos = 0;
+        m.cena.colisao().paraCadaCorpo([&](col::Id, const col::Corpo& c) {
+            ++corpos;
+            soma += c.pos.x * 1.37 + c.pos.y * 2.11 + (c.forma.tipo == col::Forma::Tipo::Caixa
+                                                           ? c.forma.meio.x * 0.7 + c.forma.meio.y * 0.3
+                                                           : c.forma.raio);
+        });
+        return std::make_pair(corpos, soma);
+    };
+    for (unsigned s = 1; s <= 10; ++s) VERIFICAR(impressao(s, 3) == impressao(s, 3));
+    int diferentes = 0;
+    for (unsigned s = 1; s <= 10; ++s) diferentes += (impressao(s, 3) != impressao(s + 100, 3));
+    VERIFICAR(diferentes >= 8);
+}
+
+// Marca como alcançável tudo o que dá para andar (em passos de 0,5) a partir de `origem`.
+static std::vector<bool> inundar(eng::Cena& cena, col::Vec2 centro, col::Vec2 origem, int& nx,
+                                 int& nz) {
+    const float passo = 0.5f;
+    const int meioX = static_cast<int>((jogo::cfg::SALA_LARGURA * 0.5f - 0.5f) / passo);        // 21
+    const int meioZ = static_cast<int>((jogo::cfg::SALA_PROFUNDIDADE * 0.5f - 0.5f) / passo);   // 15
+    nx = 2 * meioX + 1;
+    nz = 2 * meioZ + 1;
+    std::vector<bool> visto(static_cast<std::size_t>(nx * nz), false);
+    auto indice = [&](int ix, int iz) { return static_cast<std::size_t>((iz + meioZ) * nx + (ix + meioX)); };
+    auto ponto = [&](int ix, int iz) { return centro + col::Vec2{ix * passo, iz * passo}; };
+
+    const int ox = static_cast<int>(std::lround((origem.x - centro.x) / passo));
+    const int oz = static_cast<int>(std::lround((origem.y - centro.y) / passo));
+    if (std::abs(ox) > meioX || std::abs(oz) > meioZ || !livre(cena, ponto(ox, oz))) return visto;
+
+    std::vector<std::pair<int, int>> pilha{{ox, oz}};
+    visto[indice(ox, oz)] = true;
+    while (!pilha.empty()) {
+        auto [x, z] = pilha.back();
+        pilha.pop_back();
+        const int dx[] = {1, -1, 0, 0}, dz[] = {0, 0, 1, -1};
+        for (int k = 0; k < 4; ++k) {
+            const int a = x + dx[k], b = z + dz[k];
+            if (std::abs(a) > meioX || std::abs(b) > meioZ || visto[indice(a, b)]) continue;
+            if (!livre(cena, ponto(a, b))) continue;
+            visto[indice(a, b)] = true;
+            pilha.push_back({a, b});
+        }
+    }
+    return visto;
+}
+
+static void teste_alcance_das_salas() {
+    std::printf("andar: de qualquer porta se chega a todas as outras portas e pontos de spawn\n");
+    int salasVerificadas = 0, pontosVerificados = 0;
+    for (int numero : {1, 4, 8}) {
+        for (unsigned semente = 1; semente <= 30; ++semente) {
+            comecar();
+            Mundo m(semente, numero);
+            for (const Andar::Sala& s : m.andar.salas()) {
+                const int lado0 = primeiroLado(s);
+                VERIFICAR(lado0 >= 0);
+                if (lado0 < 0) continue;
+
+                int nx = 0, nz = 0;
+                const col::Vec2 origem = Andar::pontoDentroDaPorta(s, lado0);
+                std::vector<bool> visto = inundar(m.cena, s.centro, origem, nx, nz);
+                auto alcancou = [&](col::Vec2 p) {
+                    const int ix = static_cast<int>(std::lround((p.x - s.centro.x) / 0.5f)) + 21;
+                    const int iz = static_cast<int>(std::lround((p.y - s.centro.y) / 0.5f)) + 15;
+                    return ix >= 0 && ix < nx && iz >= 0 && iz < nz &&
+                           visto[static_cast<std::size_t>(iz * nx + ix)];
+                };
+                for (int lado = 0; lado < eng::kLados; ++lado) {
+                    if (!s.layout.conexao[lado]) continue;
+                    ++pontosVerificados;
+                    VERIFICAR(alcancou(Andar::pontoDentroDaPorta(s, lado)));
+                }
+                if (s.layout.tipo != eng::TipoSala::Inicio) {
+                    VERIFICAR(s.spawns.size() >= 6);  // sempre há onde pôr os inimigos
+                    for (const col::Vec2& p : s.spawns) {
+                        ++pontosVerificados;
+                        VERIFICAR(alcancou(p));
+                    }
+                }
+                ++salasVerificadas;
+            }
+        }
+    }
+    std::printf("  %d salas, %d pontos verificados\n", salasVerificadas, pontosVerificados);
+}
+
+static void teste_atravessar_portas() {
+    std::printf("andar: cada porta deixa passar andando; cada parede sem porta segura\n");
+    comecar();
+    Mundo m(5, 4);
+    int atravessadas = 0, barradas = 0;
+    const int n = static_cast<int>(m.andar.salas().size());
+    for (int i = 0; i < n; ++i) {
+        for (int lado = 0; lado < eng::kLados; ++lado) {
+            const Andar::Sala& s = m.andar.salas()[i];
+            const int j = s.layout.conexao[lado] ? vizinhoDe(m.andar, i, lado) : -1;
+
+            // começa junto da porta (ou da parede cheia), por dentro da sala i
+            m.j->teletransportar(Andar::pontoDentroDaPorta(s, lado));
+            m.j->definirVida(m.j->vidaMaxima());
+            liberarSala(m);
+            m.j->definirVida(m.j->vidaMaxima());
+            stub::teclas[kTeclaDoLado[lado]] = true;
+            rodar(m, 70, true);
+            stub::teclas[kTeclaDoLado[lado]] = false;
+
+            if (j >= 0) {
+                ++atravessadas;
+                VERIFICAR(m.andar.salaDoJogador() == j);
+                if (m.andar.salaDoJogador() != j)
+                    std::printf("    sala %d lado %s nao levou a sala %d\n", i, kNomesLado[lado], j);
+            } else {
+                ++barradas;
+                VERIFICAR(m.andar.salaDoJogador() == i);
+                if (m.andar.salaDoJogador() != i)
+                    std::printf("    parede da sala %d lado %s deixou passar\n", i, kNomesLado[lado]);
+            }
+            m.j->definirVida(m.j->vidaMaxima());
+            liberarSala(m);
+        }
+    }
+    std::printf("  %d portas atravessadas, %d paredes testadas\n", atravessadas, barradas);
+    VERIFICAR(atravessadas >= 2 * (n - 1));  // cada ligação, nos dois sentidos
+}
+
+static void teste_trancar_e_liberar() {
+    std::printf("andar: entrar tranca as portas e faz surgir inimigos; limpar abre e cura\n");
+    comecar();
+    Mundo m(3, 1);
+    const auto& salas = m.andar.salas();
+    const int lado0 = primeiroLado(salas[0]);
+    const int j = vizinhoDe(m.andar, 0, lado0);
+    VERIFICAR(j > 0);
+
+    m.j->teletransportar(Andar::pontoDentroDaPorta(salas[j], eng::ladoOposto(lado0)));
+    m.j->definirVida(3.0f);
+    rodar(m, 1, true);
+
+    VERIFICAR(salas[j].estado == Andar::Estado::Ativa);
+    for (int l = 0; l < eng::kLados; ++l)
+        if (salas[j].portas[l]) VERIFICAR(salas[j].portas[l]->fechada());
+    VERIFICAR(salas[0].portas[lado0]->fechada());  // a porta por onde entrou também
+    const int quantos = m.andar.inimigosRestantes();
+    VERIFICAR(quantos >= 1 && quantos <= jogo::cfg::MAX_INIMIGOS_SALA);
+
+    float menor = 1e9f;
+    m.cena.paraCada<jogo::Inimigo>([&](jogo::Inimigo& e) {
+        menor = std::min(menor, col::comprimento(e.pos() - m.j->pos()));
+        VERIFICAR(m.andar.salaDoJogador() == j);
+    });
+    VERIFICAR(menor >= jogo::cfg::DISTANCIA_MIN_SPAWN - 0.01f);  // não surgem em cima dele
+
+    // tentar sair pelo lado da porta trancada não funciona
+    stub::teclas[kTeclaDoLado[lado0]] = true;
+    m.j->definirVida(m.j->vidaMaxima());
+    rodar(m, 80, true);
+    stub::teclas[kTeclaDoLado[lado0]] = false;
+    VERIFICAR(m.andar.salaDoJogador() == j);
+    VERIFICAR(salas[j].estado == Andar::Estado::Ativa);
+
+    // não há uma segunda sala ativa nem inimigos nas outras
+    int ativas = 0;
+    for (const Andar::Sala& s : salas) ativas += (s.estado == Andar::Estado::Ativa) ? 1 : 0;
+    VERIFICAR(ativas == 1);
+
+    m.j->definirVida(3.0f);
+    matarInimigos(m);
+    rodar(m, 1, true);
+    VERIFICAR(salas[j].estado == Andar::Estado::Limpa);
+    for (int l = 0; l < eng::kLados; ++l)
+        if (salas[j].portas[l]) VERIFICAR(!salas[j].portas[l]->fechada());
+    VERIFICAR(perto(m.j->vida(), 3.0f + jogo::cfg::CURA_POR_SALA));
+    VERIFICAR(m.andar.salasLimpas() == 1 && !m.andar.concluido());
+
+    rodar(m, 60, true);  // limpa não ativa de novo, mesmo com o jogador dentro
+    VERIFICAR(m.andar.inimigosRestantes() == 0);
+}
+
+static void teste_spawn_longe_do_jogador() {
+    std::printf("andar: inimigos nunca surgem colados no jogador (cada sala, cada porta de entrada)\n");
+    int entradas = 0;
+    float menorDistancia = 1e9f;
+    for (unsigned semente = 1; semente <= 30; ++semente) {
+        int n = 0;
+        {
+            comecar();
+            Mundo m(semente, 2);
+            n = static_cast<int>(m.andar.salas().size());
+        }
+        for (int i = 1; i < n; ++i) {
+            for (int lado = 0; lado < eng::kLados; ++lado) {
+                comecar();
+                Mundo m(semente, 2);  // mundo novo: cada sala só ativa uma vez
+                const Andar::Sala& s = m.andar.salas()[i];
+                if (!s.layout.conexao[lado] || s.layout.tipo == eng::TipoSala::Final) continue;
+                m.j->teletransportar(Andar::pontoDentroDaPorta(s, lado));
+                rodar(m, 1, true);
+                VERIFICAR(s.estado == Andar::Estado::Ativa);
+                m.cena.paraCada<jogo::Inimigo>([&](jogo::Inimigo& e) {
+                    menorDistancia = std::min(menorDistancia, col::comprimento(e.pos() - m.j->pos()));
+                });
+                ++entradas;
+            }
+        }
+    }
+    std::printf("  %d entradas, menor distancia ao jogador: %.2f\n", entradas, menorDistancia);
+    VERIFICAR(entradas > 100);
+    VERIFICAR(menorDistancia >= jogo::cfg::DISTANCIA_MIN_SPAWN - 0.01f);
+}
+
+static void teste_sala_final_conclui() {
+    std::printf("andar: o chefe guarda a sala final; derrota-lo conclui o andar\n");
+    comecar();
+    Mundo m(7, 3);
+    const auto& salas = m.andar.salas();
+    int final = -1;
+    for (int i = 0; i < static_cast<int>(salas.size()); ++i)
+        if (salas[i].layout.tipo == eng::TipoSala::Final) final = i;
+    VERIFICAR(final > 0);
+
+    // limpa todas as salas comuns, na ordem do índice
+    for (int i = 1; i < static_cast<int>(salas.size()); ++i) {
+        if (i == final) continue;
+        m.j->teletransportar(Andar::pontoDentroDaPorta(salas[i], primeiroLado(salas[i])));
+        m.j->definirVida(m.j->vidaMaxima());
+        rodar(m, 1, true);
+        VERIFICAR(salas[i].estado == Andar::Estado::Ativa);
+        VERIFICAR(m.andar.inimigosRestantes() >= 1);
+        liberarSala(m);
+        VERIFICAR(salas[i].estado == Andar::Estado::Limpa);
+    }
+    VERIFICAR(!m.andar.concluido());
+    VERIFICAR(m.andar.salasLimpas() == m.andar.totalSalas() - 1);
+
+    m.j->teletransportar(Andar::pontoDentroDaPorta(salas[final], primeiroLado(salas[final])));
+    m.j->definirVida(m.j->vidaMaxima());
+    rodar(m, 1, true);
+    VERIFICAR(salas[final].estado == Andar::Estado::Ativa);
+    float maiorVida = 0.0f;
+    float raioChefe = 0.0f;
+    int capangas = 0;
+    m.cena.paraCada<jogo::Inimigo>([&](jogo::Inimigo& e) {
+        if (e.vida() > maiorVida) {
+            maiorVida = e.vida();
+            raioChefe = e.raio();
+        }
+        ++capangas;
+    });
+    VERIFICAR(maiorVida >= 30.0f);       // o chefe (com bônus do andar)
+    VERIFICAR(raioChefe > 0.8f);
+    VERIFICAR(capangas >= 3);            // e os capangas
+    VERIFICAR(!m.andar.concluido());     // ainda não
+
+    liberarSala(m);
+    VERIFICAR(m.andar.concluido());
+    VERIFICAR(m.andar.salasLimpas() == m.andar.totalSalas());
+    VERIFICAR(contarPortasFechadas(m.andar) == 0);
+}
+
+static void teste_dificuldade_cresce() {
+    std::printf("andar: inimigos mais fortes e mais numerosos nos andares seguintes\n");
+    int contagem[2] = {0, 0};
+    float vida[2] = {0, 0};
+    const int andares[2] = {1, 6};
+    for (int k = 0; k < 2; ++k) {
+        comecar();
+        Mundo m(11, andares[k]);
+        const auto& salas = m.andar.salas();
+        // primeira sala comum que não é a final, ativada de dentro
+        int i = 1;
+        while (i < static_cast<int>(salas.size()) && salas[i].layout.tipo == eng::TipoSala::Final) ++i;
+        m.j->teletransportar(Andar::pontoDentroDaPorta(salas[i], primeiroLado(salas[i])));
+        rodar(m, 1, true);
+        contagem[k] = m.andar.inimigosRestantes();
+        m.cena.paraCada<jogo::Inimigo>([&](jogo::Inimigo& e) {
+            if (e.config().raio < 0.5f) vida[k] = e.vidaMaxima();  // um bandido
+        });
+    }
+    VERIFICAR(contagem[1] > contagem[0]);
+    VERIFICAR(vida[0] > 0.0f && vida[1] > vida[0]);
+    VERIFICAR(perto(vida[0], 3.0f));
+    VERIFICAR(perto(vida[1], 3.0f * (1.0f + jogo::cfg::VIDA_INIMIGO_POR_ANDAR * 5.0f), 0.01f));
+}
+
+static void teste_jogador_morto_nao_ativa_salas() {
+    std::printf("andar: com o jogador morto nada acontece\n");
+    comecar();
+    Mundo m(4, 1);
+    const auto& salas = m.andar.salas();
+    m.j->definirVida(1.0f);
+    m.j->receberDano(5.0f, col::Vec2{});
+    VERIFICAR(m.j->morto());
+    const int lado0 = primeiroLado(salas[0]);
+    const int j = vizinhoDe(m.andar, 0, lado0);
+    m.j->teletransportar(Andar::pontoDentroDaPorta(salas[j], eng::ladoOposto(lado0)));
+    rodar(m, 30, true);
+    VERIFICAR(salas[j].estado == Andar::Estado::Pendente);
+    VERIFICAR(m.andar.inimigosRestantes() == 0);
+}
+
+// ---------------------------------------------------------- o jogo, pelo loop
 // Joga o jogo de verdade, pelo loop do framework, com input simulado.
 class JogoDeTeste : public jogo::MeuJogo {
 public:
@@ -421,6 +814,7 @@ public:
         stub::mouse[MOUSE_BUTTON_LEFT] = (q / 200) % 2 == 0;
         stub::mouseRayDir = {std::sin(q * 0.05f), -1.0f, std::cos(q * 0.05f)};
         stub::toques[KEY_R] = true;  // reinicia assim que morrer
+        stub::toques[KEY_E] = true;  // desce assim que puder
         if (q % 500 == 0) stub::toques[KEY_F1] = true;
         MeuJogo::aoQuadro();
     }
@@ -440,8 +834,65 @@ static void teste_jogo_completo() {
     VERIFICAR(stub::janelaAberta == 0);
 }
 
+// Limpa o andar inteiro por dentro (teletransportando de sala em sala) e desce com E.
+class JogoDescida : public jogo::MeuJogo {
+public:
+    bool  concluiuAntes = false, concluiuDepois = true;
+    int   andarAntes = 0, andarDepois = 0, salasDepois = 0, salasEsperadas = 0;
+    float vidaDepois = 0, vidaMaxima = 0;
+    bool  inicioNovo = false;
+    bool  descidaFeita = false;
+
+    void aoQuadro() override {
+        if (stub::quadros == 3) {
+            andarAntes = numeroDoAndar();
+            const auto& salas = andar().salas();
+            for (std::size_t i = 1; i < salas.size(); ++i) {
+                jogador()->teletransportar(Andar::pontoDentroDaPorta(salas[i], primeiroLado(salas[i])));
+                andar().atualizar();  // ativa
+                cena().paraCada<jogo::Inimigo>([](jogo::Inimigo& e) { e.receberDano(1000.0f, col::Vec2{}); });
+                andar().atualizar();  // limpa
+            }
+            concluiuAntes = andar().concluido();
+            jogador()->definirVida(3.0f);
+            stub::toques[KEY_E] = true;
+            descidaFeita = true;
+        }
+        MeuJogo::aoQuadro();
+        if (descidaFeita && stub::quadros == 3) {
+            andarDepois = numeroDoAndar();
+            salasDepois = static_cast<int>(andar().salas().size());
+            salasEsperadas = Andar::quantidadeDeSalas(andarDepois);
+            concluiuDepois = andar().concluido();
+            vidaDepois = jogador()->vida();
+            vidaMaxima = jogador()->vidaMaxima();
+            inicioNovo = andar().salas()[0].estado == Andar::Estado::Limpa && andar().salasLimpas() == 0 &&
+                         perto(jogador()->pos().x, 0.0f) && perto(jogador()->pos().y, 0.0f);
+        }
+    }
+};
+
+static void teste_descer_de_andar() {
+    std::printf("jogo completo: concluir o andar e descer com E\n");
+    comecar();
+    stub::maxQuadros = 20;
+    JogoDescida jg;
+    eng::ConfigJanela cfg;
+    eng::executar(cfg, jg);
+    VERIFICAR(jg.andarAntes == 1);
+    VERIFICAR(jg.concluiuAntes);
+    VERIFICAR(jg.andarDepois == 2);
+    VERIFICAR(jg.salasDepois == jg.salasEsperadas && jg.salasDepois > Andar::quantidadeDeSalas(1) - 1);
+    VERIFICAR(!jg.concluiuDepois);
+    VERIFICAR(jg.inicioNovo);
+    VERIFICAR(perto(jg.vidaDepois, std::min(jg.vidaMaxima, 3.0f + jogo::cfg::CURA_NOVO_ANDAR)));
+    VERIFICAR(stub::texturasVivasAoFechar == 0);  // a cena do andar antigo foi liberada
+}
+
 int main() {
     teste_ciclo_de_vida();
+    teste_porta();
+    teste_teletransportar();
     teste_interpolacao();
     teste_jogador_andar();
     teste_tiro_acerta_alvo();
@@ -450,12 +901,19 @@ int main() {
     teste_inimigo_ataca();
     teste_jogador_morre();
     teste_inimigos_nao_se_sobrepoem();
-    teste_ondas();
-    teste_jogador_morto_para_as_ondas();
-    teste_pontos_de_spawn();
     teste_eventos_de_contato();
     teste_desenho();
+    teste_estrutura_do_andar();
+    teste_determinismo_do_andar();
+    teste_alcance_das_salas();
+    teste_atravessar_portas();
+    teste_trancar_e_liberar();
+    teste_spawn_longe_do_jogador();
+    teste_sala_final_conclui();
+    teste_dificuldade_cresce();
+    teste_jogador_morto_nao_ativa_salas();
     teste_jogo_completo();
+    teste_descer_de_andar();
 
     std::printf("\n%d verificacoes, %d falhas\n", g_total, g_falhas);
     return g_falhas == 0 ? 0 : 1;

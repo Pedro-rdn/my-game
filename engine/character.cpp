@@ -70,6 +70,8 @@ void Character::curar(float quantidade) {
     vida_ = std::min(cfg_.vida, vida_ + quantidade);
 }
 
+void Character::definirVida(float vida) { vida_ = std::max(0.0f, std::min(cfg_.vida, vida)); }
+
 // ------------------------------------------------------------------ atualização
 void Character::atualizar(float dt) {
     invulneravel_ = std::max(0.0f, invulneravel_ - dt);

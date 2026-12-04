@@ -29,6 +29,9 @@ public:
 
     void receberDano(float dano, col::Vec2 direcao) override;
     void curar(float quantidade);
+    // Define a vida diretamente (limitada a 0..máximo). Não dispara aoMorrer(); serve para
+    // levar a vida de um andar para o outro.
+    void definirVida(float vida);
     // Soma uma velocidade de empurrão (unidades/s) que vai sumindo sozinha.
     void empurrar(col::Vec2 velocidade) { impulso_ += velocidade; }
 

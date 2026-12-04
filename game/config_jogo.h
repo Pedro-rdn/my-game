@@ -6,14 +6,12 @@ namespace jogo {
 
 // Camadas de colisão do jogo (o framework não conhece estas)
 namespace camada {
-constexpr col::Mascara PAREDE  = 1u << 0;
+constexpr col::Mascara PAREDE  = 1u << 0;   // paredes, portas fechadas e obstáculos
 constexpr col::Mascara JOGADOR = 1u << 1;
 constexpr col::Mascara INIMIGO = 1u << 2;
 }  // namespace camada
 
 namespace cfg {
-
-constexpr float TAMANHO_CHAO = 40.0f;  // o chão vai de -20 a +20 nos dois eixos
 
 // Jogador
 constexpr float JOGADOR_VIDA         = 6.0f;
@@ -28,10 +26,28 @@ constexpr float ARMA_DANO         = 1.0f;
 constexpr float ARMA_ALCANCE      = 40.0f;
 constexpr float ARMA_ESPALHAMENTO = 0.04f;  // radianos de imprecisão para cada lado
 
-// Fase
-constexpr float TEMPO_ENTRE_ONDAS = 2.5f;
-constexpr float CURA_POR_ONDA     = 1.0f;
-constexpr int   MAX_INIMIGOS      = 10;
+// Salas. O interior de uma sala vai de -LARGURA/2 a +LARGURA/2 (e o mesmo em
+// profundidade); as paredes ficam em volta e são compartilhadas entre salas vizinhas.
+constexpr float SALA_LARGURA      = 22.0f;  // eixo X
+constexpr float SALA_PROFUNDIDADE = 16.0f;  // eixo Z
+constexpr float PAREDE_ESPESSURA  = 2.0f;
+constexpr float PAREDE_ALTURA     = 2.5f;
+constexpr float PORTA_LARGURA     = 4.0f;   // o vão da porta (cabe até o chefe)
+// Distância entre os centros de duas salas vizinhas
+constexpr float PASSO_X = SALA_LARGURA + PAREDE_ESPESSURA;
+constexpr float PASSO_Z = SALA_PROFUNDIDADE + PAREDE_ESPESSURA;
+// A sala "ativa" (portas trancam, inimigos surgem) quando o jogador passa desta
+// distância da parede para dentro: assim ele já está longe da porta que fecha.
+constexpr float MARGEM_ATIVACAO = 1.5f;
+
+// Andares
+constexpr int   SALAS_ANDAR_BASE = 6;   // salas no andar 1 (+1 por andar)
+constexpr int   SALAS_ANDAR_MAX  = 12;
+constexpr int   MAX_INIMIGOS_SALA = 8;
+constexpr float VIDA_INIMIGO_POR_ANDAR = 0.2f;  // +20% de vida por andar
+constexpr float CURA_POR_SALA     = 1.0f;       // vida recuperada ao limpar uma sala
+constexpr float CURA_NOVO_ANDAR   = 2.0f;
+constexpr float DISTANCIA_MIN_SPAWN = 6.5f;     // inimigos não surgem colados no jogador
 
 }  // namespace cfg
 }  // namespace jogo

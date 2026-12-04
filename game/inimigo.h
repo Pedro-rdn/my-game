@@ -23,6 +23,7 @@ struct ConfigInimigo {
 
 ConfigInimigo bandido();       // equilibrado
 ConfigInimigo brutamontes();   // lento, resistente e de tiro pesado
+ConfigInimigo chefe();         // o guardião da sala final de cada andar
 
 // Inimigo que persegue o jogador, mantém distância e atira quando o enxerga.
 // Não tem busca de caminho: contorna obstáculos só deslizando por eles.

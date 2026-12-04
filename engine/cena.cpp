@@ -11,6 +11,12 @@ col::Id Entidade::criarCorpo(col::Corpo c) {
     return cena_->colisao().criar(c);
 }
 
+void Entidade::teletransportar(col::Vec2 destino) {
+    pos_ = destino;
+    posAnt_ = destino;
+    if (corpo_.valido() && cena_) cena_->colisao().teletransportar(corpo_, destino);
+}
+
 // ------------------------------------------------------------------------ Cena
 Cena::Cena(unsigned semente) : colisao_(2.0f), rng_(semente) {}
 

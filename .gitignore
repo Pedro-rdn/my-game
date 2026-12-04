@@ -3,3 +3,6 @@ build/
 .vscode/
 *.user
 compile_commands.json
+out/
+CMakeSettings.json
+CMakeUserPresets.json

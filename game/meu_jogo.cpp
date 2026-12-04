@@ -12,24 +12,40 @@ void MeuJogo::encerrar() {
 }
 
 void MeuJogo::novaPartida() {
-    unsigned semente = static_cast<unsigned>(GetTime() * 1000000.0);
-    cena_ = std::make_unique<eng::Cena>(semente);
-    fase_ = Fase();
-    jogador_ = fase_.iniciar(*cena_);
-    camera_.teletransportar(Vector3{0.0f, 0.0f, 0.0f});
+    semente_ = static_cast<unsigned>(GetTime() * 1000000.0) + 1u;
+    numeroAndar_ = 1;
+    construirAndar(-1.0f);
+}
+
+void MeuJogo::construirAndar(float vidaAnterior) {
+    cena_ = std::make_unique<eng::Cena>(semente_ + static_cast<unsigned>(numeroAndar_));
+    andar_ = Andar();
+    jogador_ = andar_.iniciar(*cena_, numeroAndar_, semente_);
+    if (vidaAnterior >= 0.0f) jogador_->definirVida(vidaAnterior);
+    camera_.teletransportar(Vector3{jogador_->pos().x, 0.0f, jogador_->pos().y});
+}
+
+void MeuJogo::descerDeAndar() {
+    const float vida = jogador_->vida() + cfg::CURA_NOVO_ANDAR;
+    ++numeroAndar_;
+    construirAndar(vida);  // definirVida limita ao máximo
 }
 
 // Uma vez por quadro: teclas de toque único e a mira (o mouse).
 void MeuJogo::aoQuadro() {
     if (IsKeyPressed(KEY_F1)) debug_ = !debug_;
-    if (IsKeyPressed(KEY_R) && jogador_->morto()) novaPartida();
+    if (IsKeyPressed(KEY_R) && jogador_->morto()) {
+        novaPartida();
+        return;
+    }
+    if (IsKeyPressed(KEY_E) && andar_.concluido()) descerDeAndar();
 
     mouseNoChao_ = camera_.mouseNoChao(alvoMouse_);
     if (mouseNoChao_) jogador_->definirMira(col::Vec2{alvoMouse_.x, alvoMouse_.z});
 }
 
 void MeuJogo::atualizar(float dt) {
-    fase_.atualizar(dt);
+    andar_.atualizar();
     cena_->atualizar(dt);
 }
 
@@ -38,7 +54,7 @@ void MeuJogo::desenhar(float alpha) {
     camera_.seguir(Vector3{p.x, 0.0f, p.y}, GetFrameTime());
 
     BeginMode3D(camera_.raw());
-    fase_.desenharChao();
+    andar_.desenharChao();
     cena_->desenhar(camera_.raw(), alpha);
     if (mouseNoChao_) DrawSphere(alvoMouse_, 0.15f, RED);  // mira
     if (debug_) cena_->desenharColisoes();
@@ -60,11 +76,16 @@ void MeuJogo::desenharHud() const {
         DrawRectangle(10 + i * 26, 62, 22, 22, cor);
     }
 
-    DrawText(TextFormat("Onda %d   Inimigos: %d", fase_.onda(), fase_.inimigosRestantes()), 10, 92,
-             20, RAYWHITE);
+    DrawText(TextFormat("Andar %d   Salas %d/%d   Inimigos: %d", andar_.numero(), andar_.salasLimpas(),
+                        andar_.totalSalas(), andar_.inimigosRestantes()),
+             10, 92, 20, RAYWHITE);
 
-    if (jogador_->morto()) {
-        const char* msg = "VOCE MORREU - aperte R para reiniciar";
+    andar_.desenharMinimapa(GetScreenWidth() - 20, 20);
+
+    const char* msg = nullptr;
+    if (jogador_->morto()) msg = "VOCE MORREU - aperte R para reiniciar";
+    else if (andar_.concluido()) msg = "ANDAR CONCLUIDO - aperte E para descer";
+    if (msg) {
         int largura = MeasureText(msg, 32);
         DrawText(msg, (GetScreenWidth() - largura) / 2, GetScreenHeight() / 2 - 16, 32, WHITE);
     }
