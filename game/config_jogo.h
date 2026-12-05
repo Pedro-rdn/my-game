@@ -24,6 +24,13 @@ constexpr float ARMA_CADENCIA     = 0.14f;  // segundos entre tiros
 constexpr float ARMA_VELOCIDADE   = 24.0f;
 constexpr float ARMA_DANO         = 1.0f;
 constexpr float ARMA_ALCANCE      = 40.0f;
+// Defesa (parry): aperte ESPACO ou o botao direito do mouse quando o tiro estiver perto.
+constexpr float PARRY_RAIO         = 1.9f;   // distancia do centro do jogador que conta como "perto"
+constexpr float PARRY_JANELA       = 0.2f;   // segundos em que a defesa fica ativa
+constexpr float PARRY_RECARGA      = 0.8f;   // espera depois de apertar (errar custa caro)
+constexpr float PARRY_RECARGA_ACERTO = 0.15f; // acertou: recarga quase some
+constexpr float PARRY_MULT_DANO    = 2.0f;   // o tiro devolvido machuca mais
+constexpr float PARRY_MULT_VEL     = 1.3f;
 constexpr float ARMA_ESPALHAMENTO = 0.04f;  // radianos de imprecisão para cada lado
 
 // Salas. O interior de uma sala vai de -LARGURA/2 a +LARGURA/2 (e o mesmo em

@@ -27,6 +27,21 @@ void Projetil::atualizar(float dt) {
     if (percorrido_ >= cfg_.alcance) destruir();
 }
 
+bool Projetil::refletir(col::Vec2 novaDirecao, col::Mascara novaMascara, float multiplicadorDano,
+                        float multiplicadorVelocidade, Color novaCor) {
+    if (refletido_) return false;
+    col::Vec2 d = col::normalizado(novaDirecao);
+    if (d.x == 0.0f && d.y == 0.0f) return false;
+    dir_ = d;
+    cfg_.mascaraImpacto = novaMascara;
+    cfg_.dano *= multiplicadorDano;
+    cfg_.velocidade *= multiplicadorVelocidade;
+    cfg_.cor = novaCor;
+    percorrido_ = 0.0f;  // alcance novo
+    refletido_ = true;
+    return true;
+}
+
 void Projetil::desenhar(const Camera3D& /*cam*/, float alpha) const {
     col::Vec2 p = posInterpolada(alpha);
     DrawSphere(Vector3{p.x, 0.6f, p.y}, cfg_.raio, cfg_.cor);

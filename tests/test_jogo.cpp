@@ -389,6 +389,201 @@ static void teste_sprite_dos_inimigos() {
     VERIFICAR(vistaDoSprite(*perto_) == 2 && perto_->sprite().espelhar);
 }
 
+// Tiro inimigo (acerta o jogador e as paredes) saindo de `de`, indo para `para`.
+static eng::Projetil* tiroInimigo(Mundo& m, col::Vec2 de, col::Vec2 para, float dano = 1.0f,
+                                  float vel = 10.0f) {
+    eng::ConfigTiro t;
+    t.dano = dano;
+    t.velocidade = vel;
+    t.raio = 0.14f;
+    t.mascaraImpacto = jogo::camada::PAREDE | jogo::camada::JOGADOR;
+    auto* p = m.cena.criar<eng::Projetil>(de, para - de, t);
+    m.cena.atualizar(DT);  // entra na cena (e anda um passo)
+    return p;
+}
+
+static void apertarDefesa() { stub::toques[KEY_SPACE] = true; }
+
+static void teste_parry() {
+    std::printf("parry: reflete o tiro que esta perto e machuca quem atirou\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 2);
+    const float vida = m.j->vida();
+    auto* alvo = m.cena.criar<Alvo>(col::Vec2{-8, 0}, 10.0f);
+    m.j->definirMira(col::Vec2{-8, 0});
+    rodar(m, 1);
+
+    // tiro vindo da direita, a 1,6 do jogador, apontando para ele
+    tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 10.0f);
+    rodar(m, 8);  // chega perto (~1,7 de distancia, dentro do raio de 1,9) mas ainda nao bateu
+    VERIFICAR(perto(m.j->vida(), vida));
+    apertarDefesa();
+    rodar(m, 1);
+    VERIFICAR(m.j->tirosRefletidos() == 1);
+    VERIFICAR(m.j->defendendo());
+    float refletidoDano = 0.0f;
+    m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) {
+        VERIFICAR(p.refletido());
+        VERIFICAR(p.direcao().x < -0.99f);  // vai para onde o mouse esta
+        refletidoDano = 1.0f;
+    });
+    VERIFICAR(refletidoDano == 1.0f);
+    rodar(m, 60);
+    VERIFICAR(perto(m.j->vida(), vida));                       // o jogador nao levou nada
+    VERIFICAR(perto(alvo->vida(), 8.0f, 0.01f));  // dano do tiro (1) x 2 = 2
+    VERIFICAR(m.cena.contar<eng::Projetil>() == 0);            // o tiro sumiu ao acertar
+}
+
+static void teste_parry_longe_ou_fora_de_hora() {
+    std::printf("parry: longe demais, cedo demais ou em recarga nao funciona\n");
+    // 1) tiro longe quando aperta: nao reflete e o tiro acerta
+    {
+        comecar();
+        Mundo m;
+        m.j->teletransportar(col::Vec2{0, 0});
+        rodar(m, 2);
+        const float vida = m.j->vida();
+        tiroInimigo(m, col::Vec2{8, 0}, col::Vec2{0, 0});
+        apertarDefesa();
+        rodar(m, 1);
+        VERIFICAR(m.j->tirosRefletidos() == 0);
+        rodar(m, 60);
+        VERIFICAR(m.j->vida() < vida);
+    }
+    // 2) apertou cedo: a janela (0,2 s) acaba antes do tiro chegar
+    {
+        comecar();
+        Mundo m;
+        m.j->teletransportar(col::Vec2{0, 0});
+        rodar(m, 2);
+        const float vida = m.j->vida();
+        apertarDefesa();
+        rodar(m, 1);
+        rodar(m, 20);  // janela acabou
+        VERIFICAR(!m.j->defendendo());
+        tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0});
+        rodar(m, 40);
+        VERIFICAR(m.j->tirosRefletidos() == 0 && m.j->vida() < vida);
+    }
+    // 3) errou e apertou de novo logo: recarga segura a segunda defesa
+    {
+        comecar();
+        Mundo m;
+        m.j->teletransportar(col::Vec2{0, 0});
+        rodar(m, 2);
+        apertarDefesa();
+        rodar(m, 1);
+        VERIFICAR(m.j->prontidaParry() < 0.5f);
+        rodar(m, 20);                // janela acabou, recarga ainda nao
+        const float vida = m.j->vida();
+        tiroInimigo(m, col::Vec2{2.5f, 0}, col::Vec2{0, 0});
+        apertarDefesa();
+        rodar(m, 1);
+        VERIFICAR(!m.j->defendendo() && m.j->tirosRefletidos() == 0);
+        rodar(m, 30);
+        VERIFICAR(m.j->vida() < vida);
+        // depois da recarga volta a funcionar
+        rodar(m, 70);
+        VERIFICAR(perto(m.j->prontidaParry(), 1.0f));
+        apertarDefesa();
+        rodar(m, 1);
+        VERIFICAR(m.j->defendendo());
+    }
+}
+
+static void teste_parry_janela_inteira() {
+    std::printf("parry: tiro que chega durante a janela tambem e refletido\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 2);
+    m.j->definirMira(col::Vec2{0, -8});
+    apertarDefesa();
+    rodar(m, 1);
+    tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 10.0f);  // entra no raio uns 6 quadros depois
+    rodar(m, 9);  // ainda dentro da janela (12 quadros)
+    VERIFICAR(m.j->tirosRefletidos() == 1);
+    m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) { VERIFICAR(p.direcao().y < -0.99f); });
+}
+
+static void teste_parry_sem_mira_volta_por_onde_veio() {
+    std::printf("parry: com o mouse em cima do jogador o tiro volta por onde veio\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 2);
+    m.j->definirMira(col::Vec2{0, 0});
+    tiroInimigo(m, col::Vec2{0, 3.0f}, col::Vec2{0, 0});
+    rodar(m, 8);
+    apertarDefesa();
+    rodar(m, 1);
+    VERIFICAR(m.j->tirosRefletidos() == 1);
+    m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) { VERIFICAR(p.direcao().y > 0.99f); });
+}
+
+static void teste_parry_so_tiros_inimigos() {
+    std::printf("parry: nao reflete tiro proprio nem o mesmo tiro duas vezes; morto nao defende\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 2);
+    m.j->definirMira(col::Vec2{6, 0});
+    // tiro do proprio jogador (nao acerta o jogador) perto dele
+    eng::ConfigTiro t;
+    t.velocidade = 2.0f;
+    t.mascaraImpacto = jogo::camada::PAREDE | jogo::camada::INIMIGO;
+    auto* meu = m.cena.criar<eng::Projetil>(col::Vec2{1.0f, 0}, col::Vec2{1, 0}, t);
+    rodar(m, 1);
+    apertarDefesa();
+    rodar(m, 3);
+    VERIFICAR(m.j->tirosRefletidos() == 0 && !meu->refletido());
+
+    // o mesmo tiro inimigo so e refletido uma vez, mesmo com a janela aberta
+    rodar(m, 30);
+    auto* inimigo = tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 4.0f);
+    VERIFICAR(inimigo != nullptr);
+    rodar(m, 30);
+    apertarDefesa();
+    rodar(m, 1);
+    const int antes = m.j->tirosRefletidos();
+    VERIFICAR(antes == 1);
+    rodar(m, 5);
+    VERIFICAR(m.j->tirosRefletidos() == antes);
+
+    // jogador morto nao defende
+    comecar();
+    Mundo n;
+    n.j->receberDano(1000.0f, col::Vec2{});
+    rodar(n, 2);
+    apertarDefesa();
+    rodar(n, 2);
+    VERIFICAR(!n.j->defendendo());
+}
+
+static void teste_parry_botao_direito_e_acerto_recarrega() {
+    std::printf("parry: botao direito tambem defende; acertar devolve a recarga\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 2);
+    m.j->definirMira(col::Vec2{-8, 0});
+    tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 8.0f);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;  // segurar nao repete: so a borda conta
+    rodar(m, 1);
+    VERIFICAR(m.j->defendendo());
+    rodar(m, 40);
+    VERIFICAR(m.j->tirosRefletidos() == 1);
+    VERIFICAR(m.j->prontidaParry() > 0.7f);  // acertou: recarga curta (0,15 s) e ja passou
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
+    rodar(m, 5);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
+    rodar(m, 1);
+    VERIFICAR(m.j->defendendo());  // novo clique = nova defesa
+    limparEntrada();
+}
+
 static void teste_tiro_acerta_alvo() {
     std::printf("tiro: acerta o alvo e some\n");
     comecar();
@@ -990,6 +1185,12 @@ int main() {
     teste_sprite_ignora_a_mira();
     teste_sprite_parado_na_parede();
     teste_sprite_dos_inimigos();
+    teste_parry();
+    teste_parry_longe_ou_fora_de_hora();
+    teste_parry_janela_inteira();
+    teste_parry_sem_mira_volta_por_onde_veio();
+    teste_parry_so_tiros_inimigos();
+    teste_parry_botao_direito_e_acerto_recarrega();
     teste_tiro_acerta_alvo();
     teste_tiro_para_na_parede();
     teste_dano();

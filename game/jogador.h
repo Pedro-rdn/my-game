@@ -12,6 +12,12 @@ public:
     void definirMira(col::Vec2 alvo) { mira_ = alvo; }
 
     void atualizar(float dt) override;
+    void desenhar(const Camera3D& cam, float alpha) const override;
+
+    // Defesa: janela ativa e quanto da recarga ja passou (0..1; 1 = pronta).
+    bool  defendendo() const { return janelaParry_ > 0.0f; }
+    float prontidaParry() const;
+    int   tirosRefletidos() const { return refletidos_; }
 
 protected:
     // Morrer não remove o jogador da cena: ele fica caído e o jogo decide o que fazer.
@@ -23,6 +29,15 @@ private:
     eng::ConfigTiro tiro_;
     col::Vec2       mira_;
     float           recarga_ = 0.0f;
+
+    void tentarDefesa(col::Vec2 paraMira);
+    int  refletirTirosProximos(col::Vec2 paraMira);
+
+    float janelaParry_ = 0.0f;
+    float recargaParry_ = 0.0f;
+    float brilhoParry_ = 0.0f;   // anel dourado depois de refletir
+    int   refletidos_ = 0;
+    bool  botaoDireitoAntes_ = false;
 };
 
 }  // namespace jogo

@@ -22,10 +22,21 @@ public:
     void atualizar(float dt) override;
     void desenhar(const Camera3D& cam, float alpha) const override;
 
+    col::Vec2    direcao() const { return dir_; }
+    col::Mascara mascaraImpacto() const { return cfg_.mascaraImpacto; }
+    bool         refletido() const { return refletido_; }
+
+    // Devolve o tiro: muda de direção, passa a acertar `novaMascara`, ganha força e
+    // alcance novo. Cada projétil só pode ser refletido uma vez.
+    // Devolve false (e não muda nada) se já tinha sido refletido ou a direção é nula.
+    bool refletir(col::Vec2 novaDirecao, col::Mascara novaMascara, float multiplicadorDano,
+                  float multiplicadorVelocidade, Color novaCor);
+
 private:
     col::Vec2  dir_;
     ConfigTiro cfg_;
     float      percorrido_ = 0.0f;
+    bool       refletido_ = false;
 };
 
 }  // namespace eng
