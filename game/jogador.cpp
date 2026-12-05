@@ -1,5 +1,6 @@
 #include "game/jogador.h"
 #include "engine/cena.h"
+#include "game/arte_personagem.h"
 #include "game/config_jogo.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@ eng::Character::Config Jogador::criarConfig() {
     c.velocidade = cfg::JOGADOR_VELOCIDADE;
     c.tempoInvulneravel = cfg::JOGADOR_INVULNERAVEL;
     c.corSprite = SKYBLUE;
+    c.atlas = gerarAtlasPersonagem(estiloJogador());  // muda conforme a direção em que anda
     c.camada = camada::JOGADOR;
     c.mascara = camada::PAREDE | camada::INIMIGO;  // esbarra em paredes e inimigos
     c.mostrarBarraDeVida = false;                  // a vida do jogador fica no HUD
@@ -41,9 +43,8 @@ void Jogador::atualizar(float dt) {
     float len = col::comprimento(dir);
     if (len > 0.0f) andar(dir / len, dt);
 
-    // Mirar
+    // Mirar (o sprite vira para onde se ANDA, não para onde se mira)
     col::Vec2 paraMira = mira_ - pos_;
-    olharPara(paraMira);
 
     // Atirar
     recarga_ = std::max(0.0f, recarga_ - dt);

@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/pixelart.h"
 #include "raylib.h"
 
 namespace eng {
@@ -47,6 +48,9 @@ struct Billboard {
     // `pos` é o ponto no chão; o sprite cresce para cima a partir dele.
     void desenhar(const Camera3D& cam, Vector3 pos, Color tint = WHITE) const;
 };
+
+// Sobe um bitmap (pixel art em memória) para a GPU, com filtro de pixel nítido.
+Textura criarTexturaDeBitmap(const Bitmap& bmp);
 
 // Boneco 16x16 gerado por código, para testar sem nenhum arquivo de arte.
 Textura criarTexturaPlaceholder(Color corpo);

@@ -1,5 +1,6 @@
 #include "game/inimigo.h"
 #include "engine/cena.h"
+#include "game/arte_personagem.h"
 #include "game/config_jogo.h"
 #include "game/jogador.h"
 
@@ -7,10 +8,15 @@
 
 namespace jogo {
 
-ConfigInimigo bandido() { return ConfigInimigo{}; }
+ConfigInimigo bandido() {
+    ConfigInimigo c;
+    c.estilo = estiloBandido();
+    return c;
+}
 
 ConfigInimigo brutamontes() {
     ConfigInimigo c;
+    c.estilo = estiloBrutamontes();
     c.vida = 8.0f;
     c.velocidade = 2.0f;
     c.raio = 0.6f;
@@ -27,6 +33,7 @@ ConfigInimigo brutamontes() {
 
 ConfigInimigo chefe() {
     ConfigInimigo c;
+    c.estilo = estiloChefe();
     c.vida = 30.0f;
     c.velocidade = 2.6f;
     c.raio = 0.9f;
@@ -49,6 +56,7 @@ eng::Character::Config Inimigo::criarConfig(const ConfigInimigo& c) {
     cfgChar.velocidade = c.velocidade;
     cfgChar.tamanhoSprite = c.tamanhoSprite;
     cfgChar.corSprite = c.cor;
+    cfgChar.atlas = gerarAtlasPersonagem(c.estilo);
     cfgChar.camada = camada::INIMIGO;
     // esbarra em paredes, no jogador e nos outros inimigos (então não se sobrepõem)
     cfgChar.mascara = camada::PAREDE | camada::JOGADOR | camada::INIMIGO;
@@ -82,7 +90,6 @@ void Inimigo::atualizar(float dt) {
     col::Vec2 paraAlvo = alvo->pos() - pos_;
     float dist = col::comprimento(paraAlvo);
     col::Vec2 dir = col::normalizado(paraAlvo);
-    olharPara(dir);
 
     bool enxerga = temLinhaDeVisao(alvo->pos());
 

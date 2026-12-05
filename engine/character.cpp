@@ -23,7 +23,13 @@ void Character::aoEntrar() {
     c.notificar = cfg_.notificar;
     corpo_ = criarCorpo(c);
 
-    sprite_.textura = criarTexturaPlaceholder(cfg_.corSprite);
+    if (!cfg_.atlas.vazio()) {
+        sprite_.textura = criarTexturaDeBitmap(cfg_.atlas);
+        sprite_.colunas = kQuadrosPorVista;
+        sprite_.linhas = kVistas;
+    } else {
+        sprite_.textura = criarTexturaPlaceholder(cfg_.corSprite);
+    }
     sprite_.tamanho = {cfg_.tamanhoSprite, cfg_.tamanhoSprite};
 }
 
@@ -41,11 +47,10 @@ col::ResultadoMovimento Character::deslocar(col::Vec2 delta) {
 }
 
 col::ResultadoMovimento Character::andar(col::Vec2 direcao, float dt) {
-    return deslocar(direcao * (cfg_.velocidade * dt));
-}
-
-void Character::olharPara(col::Vec2 direcao) {
-    if (std::fabs(direcao.x) > 1e-3f) sprite_.espelhar = direcao.x < 0.0f;
+    const col::Vec2 antes = pos_;
+    col::ResultadoMovimento r = deslocar(direcao * (cfg_.velocidade * dt));
+    andou_ += pos_ - antes;  // só o que andou de verdade: encostado na parede, fica parado
+    return r;
 }
 
 void Character::atirar(col::Vec2 direcao, const ConfigTiro& tiro) {
@@ -76,6 +81,13 @@ void Character::definirVida(float vida) { vida_ = std::max(0.0f, std::min(cfg_.v
 void Character::atualizar(float dt) {
     invulneravel_ = std::max(0.0f, invulneravel_ - dt);
     flashDano_ = std::max(0.0f, flashDano_ - dt);
+
+    // Anima pelo que andou no passo anterior (empurrão de dano não conta como andar).
+    animador_.atualizar(andou_, dt, cfg_.velocidade * 0.2f);
+    andou_ = col::Vec2{};
+    sprite_.espelhar = animador_.espelhar();
+    if (sprite_.colunas == kQuadrosPorVista && sprite_.linhas == kVistas)
+        sprite_.frame = animador_.frame();
 
     if (impulso_.x != 0.0f || impulso_.y != 0.0f) {
         deslocar(impulso_ * dt);

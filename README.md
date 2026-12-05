@@ -19,6 +19,9 @@ O projeto é dividido em **framework** (`engine/`) e **conteúdo do jogo** (`gam
 A primeira configuração baixa e compila o raylib (leva alguns minutos).
 Apague a pasta `build` se trocar de compilador.
 
+Os personagens têm sprites minimalistas que **mudam conforme a direção em que andam**
+(de frente, de costas e de lado, com passos), desenhados por código — veja `docs/sprites.png`.
+
 **Controles:** WASD anda, mouse mira, botão esquerdo atira, **F1** mostra as colisões,
 **R** reinicia depois de morrer, **E** desce para o próximo andar depois de derrotar o chefe.
 
@@ -45,12 +48,15 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 | `cena.*` | Dona das entidades e da colisão: ciclo de vida seguro, contatos, consultas por tipo, desenho ordenado. |
 | `camera.*` | Câmera inclinada que segue um alvo; mouse → ponto no chão. |
 | `billboard.*` | Sprites 2D no mundo 3D (atlas) e textura com liberação automática. |
+| `animador.*` | Escolhe a vista (frente/costas/lado, espelhada à esquerda) e o quadro (parado/passo A/passo B) pelo deslocamento real. Os pés avançam pela distância andada. Não usa o raylib. |
+| `pixelart.*` | Bitmaps RGBA, paletas e desenho a partir de texto, para criar sprites por código. Não usa o raylib. |
 | `aplicacao.*` | Janela e loop de passo fixo com interpolação; o jogo implementa `eng::Jogo`. |
 
 ### game/ (namespace `jogo`)
 | Arquivo | O que faz |
 |---|---|
 | `config_jogo.h` | Camadas de colisão, tamanho das salas e números de balanceamento. |
+| `arte_personagem.*` | A arte 16x16 dos personagens (atlas 3x3) com cores e acessório (máscara, chifres, coroa) por estilo. Não usa o raylib. |
 | `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma. |
 | `inimigo.*` | `Inimigo : Character`: persegue, mantém distância, circula e atira com linha de visão. `ConfigInimigo` define os tipos (`bandido`, `brutamontes`). |
 | `andar.*` | Constrói cada sala do mapa gerado (paredes com vão, portas, obstáculos), tranca as portas ao entrar, faz os inimigos surgirem, abre ao limpar e guarda o chefe. Também desenha o minimapa. |
@@ -79,6 +85,16 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
         }
     };
     cena.criar<Chefe>(col::Vec2{0, 0});
+
+## Sprites que mudam com a direção
+- Atlas de 3 colunas x 3 linhas: linhas = frente, costas, lado (para a direita; a esquerda é o espelho);
+  colunas = parado, passo A, passo B.
+- O sprite vira para onde o personagem **anda de verdade**: encostado na parede ou levando empurrão
+  de dano ele não anima. A mira do mouse não vira o sprite.
+- Em diagonal, mantém a vista atual (nada de ficar trocando).
+- Novo visual: crie um `EstiloPersonagem` (cores e acessório) em `game/arte_personagem.cpp` e passe
+  em `Config::atlas` (`gerarAtlasPersonagem(estilo)`). Sem atlas, o `Character` usa um boneco parado.
+- Para desenhar à mão, edite as grades de texto no topo de `game/arte_personagem.cpp`.
 
 ## Andares procedurais
 - O mesmo `(semente, número do andar)` gera sempre o mesmo andar (mesmo entre Windows, Linux e macOS).
@@ -122,7 +138,8 @@ Compilados junto com o jogo (desligue com `-DCOMPILAR_TESTES=OFF`):
 |---|---|
 | `colisao` | 95 verificações do sistema de colisão (inclui testes aleatórios). |
 | `gerador` | Regras do mapa (árvore conectada, portas simétricas, sala final) em milhares de andares. |
-| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Confere também que nenhuma textura vaza ao fechar a janela. |
+| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Confere também que nenhuma textura vaza ao fechar a janela e que o sprite segue a direção em que se anda (jogador e inimigos). |
+| `sprites` | Animador (direções, diagonais, parado, passos pela distância), pixel art e todos os quadros da arte (formato, pés no chão, só as pernas mudam). `PREVIEW_PPM=atlas.ppm ./teste_sprites` salva o atlas ampliado. |
 | `separacao` | `engine/` não depende de `game/`. |
 
 O teste `jogo` valida a lógica, não o visual: como o raylib é falso, ele não mostra

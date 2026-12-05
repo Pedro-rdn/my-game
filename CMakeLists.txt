@@ -46,15 +46,21 @@ add_library(engine_colisao STATIC engine/colisao.cpp)
 target_include_directories(engine_colisao PUBLIC ${RAIZ})
 ativar_avisos(engine_colisao)
 
+add_library(engine_sprites STATIC engine/animador.cpp engine/pixelart.cpp)
+target_include_directories(engine_sprites PUBLIC ${RAIZ})
+target_link_libraries(engine_sprites PUBLIC engine_colisao)
+ativar_avisos(engine_sprites)
+
 add_library(engine_gerador STATIC engine/gerador_andar.cpp)
 target_include_directories(engine_gerador PUBLIC ${RAIZ})
 ativar_avisos(engine_gerador)
 
 # 2) o resto do framework: entidades, cena, portas, câmera, loop...
 file(GLOB ENGINE_FONTES CONFIGURE_DEPENDS ${RAIZ}/engine/*.cpp)
-list(REMOVE_ITEM ENGINE_FONTES ${RAIZ}/engine/colisao.cpp ${RAIZ}/engine/gerador_andar.cpp)
+list(REMOVE_ITEM ENGINE_FONTES ${RAIZ}/engine/colisao.cpp ${RAIZ}/engine/gerador_andar.cpp
+     ${RAIZ}/engine/animador.cpp ${RAIZ}/engine/pixelart.cpp)
 add_library(engine STATIC ${ENGINE_FONTES})
-target_link_libraries(engine PUBLIC engine_colisao engine_gerador raylib)
+target_link_libraries(engine PUBLIC engine_colisao engine_gerador engine_sprites raylib)
 ativar_avisos(engine)
 
 # ================================================================ o jogo (game/)
@@ -84,6 +90,12 @@ if(COMPILAR_TESTES)
   ativar_avisos(teste_gerador)
   add_test(NAME gerador COMMAND teste_gerador)
 
+  # animação e arte dos sprites (não usa o raylib)
+  add_executable(teste_sprites tests/test_sprites.cpp game/arte_personagem.cpp)
+  target_link_libraries(teste_sprites PRIVATE engine_sprites)
+  ativar_avisos(teste_sprites)
+  add_test(NAME sprites COMMAND teste_sprites)
+
   # lógica do framework e do jogo, sem janela. Compila as fontes direto contra o
   # raylib FALSO de tests/stub (o raylib de verdade não é usado aqui).
   set(JOGO_SEM_MAIN ${GAME_FONTES})
@@ -91,7 +103,7 @@ if(COMPILAR_TESTES)
   add_executable(teste_jogo tests/test_jogo.cpp ${ENGINE_FONTES} ${JOGO_SEM_MAIN}
                  tests/stub/raylib_stub.cpp)
   target_include_directories(teste_jogo PRIVATE ${RAIZ}/tests/stub ${RAIZ})
-  target_link_libraries(teste_jogo PRIVATE engine_colisao engine_gerador)
+  target_link_libraries(teste_jogo PRIVATE engine_colisao engine_gerador engine_sprites)
   ativar_avisos(teste_jogo)
   add_test(NAME jogo COMMAND teste_jogo)
 

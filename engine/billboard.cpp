@@ -17,6 +17,21 @@ void Billboard::desenhar(const Camera3D& cam, Vector3 pos, Color tint) const {
     DrawBillboardRec(cam, t, origem, centro, tamanho, tint);
 }
 
+Textura criarTexturaDeBitmap(const Bitmap& bmp) {
+    if (bmp.vazio()) return Textura();
+    Image img = GenImageColor(bmp.largura, bmp.altura, BLANK);
+    for (int y = 0; y < bmp.altura; ++y) {
+        for (int x = 0; x < bmp.largura; ++x) {
+            const Rgba p = bmp.pegar(x, y);
+            if (p.a != 0) ImageDrawPixel(&img, x, y, Color{p.r, p.g, p.b, p.a});
+        }
+    }
+    Texture2D t = LoadTextureFromImage(img);
+    UnloadImage(img);
+    SetTextureFilter(t, TEXTURE_FILTER_POINT);
+    return Textura(t);
+}
+
 Textura criarTexturaPlaceholder(Color corpo) {
     Image img = GenImageColor(16, 16, BLANK);
     ImageDrawRectangle(&img, 4, 6, 8, 9, corpo);    // corpo

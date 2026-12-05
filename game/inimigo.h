@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/character.h"
+#include "game/arte_personagem.h"
 
 namespace jogo {
 
@@ -9,7 +10,8 @@ struct ConfigInimigo {
     float velocidade     = 3.0f;
     float raio           = 0.45f;
     float tamanhoSprite  = 1.6f;
-    Color cor            = RED;
+    Color cor            = RED;      // só vale se não houver arte (estilo) própria
+    EstiloPersonagem estilo;         // arte: cores e acessório do sprite
 
     float cadenciaTiro   = 1.6f;   // segundos entre tiros
     float danoTiro       = 1.0f;

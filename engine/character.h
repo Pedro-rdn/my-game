@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/animador.h"
 #include "engine/billboard.h"
 #include "engine/entidade.h"
 #include "engine/projetil.h"
@@ -18,7 +19,10 @@ public:
         float velocidade        = 4.0f;    // unidades por segundo
         float tempoInvulneravel = 0.0f;    // segundos sem levar dano depois de ser ferido
         float tamanhoSprite     = 1.6f;
-        Color corSprite         = SKYBLUE; // cor do boneco placeholder
+        Color corSprite         = SKYBLUE; // cor do boneco placeholder (se não houver atlas)
+        // Atlas de 3 colunas x 3 linhas (veja engine/animador.h): o sprite muda conforme a
+        // direção em que anda. Vazio = boneco placeholder parado.
+        Bitmap atlas;
         col::Mascara camada     = col::camada::NENHUMA;  // o que ele é
         col::Mascara mascara    = col::camada::NENHUMA;  // com o que esbarra ao andar
         bool notificar          = false;   // recebe aoColidir()
@@ -40,6 +44,8 @@ public:
     bool  morto() const { return vida_ <= 0.0f; }
     float raio() const { return cfg_.raio; }
     const Config& config() const { return cfg_; }
+    const Animador& animador() const { return animador_; }
+    const Billboard& sprite() const { return sprite_; }
 
     void atualizar(float dt) override;
     void desenhar(const Camera3D& cam, float alpha) const override;
@@ -53,8 +59,8 @@ protected:
     col::ResultadoMovimento andar(col::Vec2 direcao, float dt);
     // Move um deslocamento qualquer com colisão.
     col::ResultadoMovimento deslocar(col::Vec2 delta);
-    // Vira o sprite para o lado da direção dada.
-    void olharPara(col::Vec2 direcao);
+    // Vira o sprite para a direção dada sem andar. Andar já vira sozinho para onde se anda.
+    void olharPara(col::Vec2 direcao) { animador_.apontar(direcao); }
     // Dispara um projétil a partir da borda do corpo.
     void atirar(col::Vec2 direcao, const ConfigTiro& tiro);
     // Chamado quando a vida chega a zero. Por padrão, destrói o personagem.
@@ -65,12 +71,14 @@ protected:
 
     Config    cfg_;
     Billboard sprite_;
+    Animador  animador_;
 
 private:
     float     vida_;
     float     invulneravel_ = 0.0f;
     float     flashDano_    = 0.0f;
     col::Vec2 impulso_;
+    col::Vec2 andou_;   // quanto andou (de verdade) desde o último atualizar()
 };
 
 }  // namespace eng

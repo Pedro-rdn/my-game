@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <vector>
 
 #include "engine/aplicacao.h"
@@ -296,6 +297,96 @@ static void teste_jogador_andar() {
     float esperado = 20 * (0.70710678f * jogo::cfg::JOGADOR_VELOCIDADE * DT);
     VERIFICAR(perto(m.j->pos().x, x0 + esperado, 0.05f));
     VERIFICAR(perto(m.j->pos().y, parede - jogo::cfg::JOGADOR_RAIO, 0.01f));
+}
+
+// Linha do atlas (0 frente, 1 costas, 2 lado) do sprite que está sendo mostrado.
+static int vistaDoSprite(const eng::Character& c) { return c.sprite().frame / eng::kQuadrosPorVista; }
+static int quadroDoSprite(const eng::Character& c) { return c.sprite().frame % eng::kQuadrosPorVista; }
+
+static void teste_sprite_muda_com_a_direcao() {
+    std::printf("sprites: o jogador vira para a direcao em que anda\n");
+    comecar();
+    Mundo m;
+    VERIFICAR(m.j->sprite().colunas == 3 && m.j->sprite().linhas == 3);  // usa o atlas
+    VERIFICAR(vistaDoSprite(*m.j) == 0 && quadroDoSprite(*m.j) == 0);   // nasce de frente, parado
+
+    struct Caso { int tecla; int vista; bool espelhado; };
+    const Caso casos[] = {{KEY_S, 0, false}, {KEY_W, 1, false}, {KEY_D, 2, false}, {KEY_A, 2, true}};
+    for (const Caso& c : casos) {
+        limparEntrada();
+        stub::teclas[c.tecla] = true;
+        std::set<int> quadros;
+        for (int i = 0; i < 40; ++i) {
+            rodar(m, 1);
+            quadros.insert(quadroDoSprite(*m.j));
+        }
+        VERIFICAR(vistaDoSprite(*m.j) == c.vista);
+        VERIFICAR(m.j->sprite().espelhar == c.espelhado);
+        VERIFICAR(quadros.size() == 3);  // andando, passa pelos tres quadros
+        // solta a tecla: para de pe, mesma direcao
+        limparEntrada();
+        rodar(m, 15);
+        VERIFICAR(quadroDoSprite(*m.j) == 0);
+        VERIFICAR(vistaDoSprite(*m.j) == c.vista && m.j->sprite().espelhar == c.espelhado);
+        // volta ao centro da sala para a proxima direcao
+        m.j->teletransportar(col::Vec2{0, 0});
+        rodar(m, 2);
+    }
+}
+
+static void teste_sprite_ignora_a_mira() {
+    std::printf("sprites: a mira do mouse nao vira o sprite\n");
+    comecar();
+    Mundo m;
+    m.j->definirMira(col::Vec2{-20, 0});  // mira para a esquerda...
+    stub::teclas[KEY_D] = true;           // ...e anda para a direita
+    rodar(m, 20);
+    VERIFICAR(vistaDoSprite(*m.j) == 2 && !m.j->sprite().espelhar);
+    limparEntrada();
+}
+
+static void teste_sprite_parado_na_parede() {
+    std::printf("sprites: empurrar a parede nao anima; empurrao de dano tambem nao\n");
+    comecar();
+    Mundo m;
+    stub::teclas[KEY_D] = true;
+    rodar(m, 55);  // sai do eixo da porta
+    stub::teclas[KEY_D] = false;
+    stub::teclas[KEY_S] = true;
+    rodar(m, 180);  // chegou na parede Sul e continua apertando
+    VERIFICAR(!m.j->animador().andando());
+    VERIFICAR(quadroDoSprite(*m.j) == 0);
+    VERIFICAR(vistaDoSprite(*m.j) == 0);  // ainda olha para onde tentou ir
+
+    limparEntrada();
+    m.j->teletransportar(col::Vec2{0, 0});
+    rodar(m, 20);
+    const float x0 = m.j->pos().x;
+    m.j->receberDano(1.0f, col::Vec2{1, 0});  // leva um empurrao para a direita
+    rodar(m, 12);
+    VERIFICAR(m.j->pos().x > x0 + 0.1f);       // foi empurrado de verdade
+    VERIFICAR(!m.j->animador().andando() && quadroDoSprite(*m.j) == 0);
+    VERIFICAR(vistaDoSprite(*m.j) == 0);       // e nao virou de lado
+}
+
+static void teste_sprite_dos_inimigos() {
+    std::printf("sprites: inimigos viram para onde andam (inclusive de re)\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    // longe, a esquerda: anda para a direita; perto, a esquerda: recua para a esquerda
+    auto* longe = m.cena.criar<jogo::Inimigo>(col::Vec2{-9, 0}, jogo::bandido());
+    auto* perto_ = m.cena.criar<jogo::Inimigo>(col::Vec2{-3.5f, 0.5f}, jogo::bandido());
+    auto* direita = m.cena.criar<jogo::Inimigo>(col::Vec2{9, -3}, jogo::bandido());
+    VERIFICAR(longe && perto_ && direita);
+    rodar(m, 12);
+    VERIFICAR(longe->sprite().colunas == 3 && longe->sprite().linhas == 3);
+    VERIFICAR(vistaDoSprite(*longe) == 2 && !longe->sprite().espelhar);
+    VERIFICAR(longe->animador().andando());
+    VERIFICAR(vistaDoSprite(*direita) == 2 && direita->sprite().espelhar);
+    // o que recua (afasta-se do jogador, que esta a direita dele) olha para a esquerda
+    VERIFICAR(perto_->animador().andando());
+    VERIFICAR(vistaDoSprite(*perto_) == 2 && perto_->sprite().espelhar);
 }
 
 static void teste_tiro_acerta_alvo() {
@@ -895,6 +986,10 @@ int main() {
     teste_teletransportar();
     teste_interpolacao();
     teste_jogador_andar();
+    teste_sprite_muda_com_a_direcao();
+    teste_sprite_ignora_a_mira();
+    teste_sprite_parado_na_parede();
+    teste_sprite_dos_inimigos();
     teste_tiro_acerta_alvo();
     teste_tiro_para_na_parede();
     teste_dano();
