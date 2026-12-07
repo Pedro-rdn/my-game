@@ -24,7 +24,14 @@ eng::Character::Config Jogador::criarConfig() {
     return c;
 }
 
-Jogador::Jogador(col::Vec2 pos) : Character(criarConfig(), pos), mira_(pos) {}
+Jogador::Jogador(col::Vec2 pos) : Character(criarConfig(), pos), mira_(pos) {
+    tiro_.dano = cfg::ARMA_DANO;
+    tiro_.velocidade = cfg::ARMA_VELOCIDADE;
+    tiro_.alcance = cfg::ARMA_ALCANCE;
+    tiro_.raio = 0.12f;
+    tiro_.cor = YELLOW;
+    tiro_.mascaraImpacto = camada::PAREDE | camada::INIMIGO;
+}
 
 float Jogador::prontidaParry() const {
     return 1.0f - std::min(1.0f, recargaParry_ / cfg::PARRY_RECARGA);
@@ -56,11 +63,7 @@ int Jogador::refletirTirosProximos(col::Vec2 paraMira) {
 }
 
 void Jogador::tentarDefesa(col::Vec2 paraMira) {
-    const bool direito = IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
-    const bool apertou = IsKeyPressed(KEY_SPACE) || (direito && !botaoDireitoAntes_);
-    botaoDireitoAntes_ = direito;
-
-    if (apertou && recargaParry_ <= 0.0f) {
+    if (IsKeyPressed(KEY_SPACE) && recargaParry_ <= 0.0f) {
         janelaParry_ = cfg::PARRY_JANELA;
         recargaParry_ = cfg::PARRY_RECARGA;
     }
@@ -150,6 +153,7 @@ void Jogador::atualizar(float dt) {
     dashRecarga_ = std::max(0.0f, dashRecarga_ - dt);
     golpeRecarga_ = std::max(0.0f, golpeRecarga_ - dt);
     golpeVisual_ = std::max(0.0f, golpeVisual_ - dt);
+    recargaTiro_ = std::max(0.0f, recargaTiro_ - dt);
     if (morto()) return;
 
     // Andar
@@ -183,10 +187,18 @@ void Jogador::atualizar(float dt) {
     tentarDefesa(paraMira);
 
     // Catana: golpe em arco na direção da mira (segurar repete no ritmo da cadência)
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && golpeRecarga_ <= 0.0f &&
+    if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && golpeRecarga_ <= 0.0f &&
         col::comprimento(paraMira) > 0.05f) {
         golpear(col::normalizado(paraMira));
         golpeRecarga_ = cfg::CATANA_CADENCIA;
+    }
+
+    // Arma: tiro reto na direção da mira (segurar repete no ritmo da cadência)
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && recargaTiro_ <= 0.0f &&
+        col::comprimento(paraMira) > 0.05f) {
+        const float erro = cena()->sorteio(-1.0f, 1.0f) * cfg::ARMA_ESPALHAMENTO;
+        atirar(col::girar(col::normalizado(paraMira), erro), tiro_);
+        recargaTiro_ = cfg::ARMA_CADENCIA;
     }
 }
 

@@ -1,13 +1,13 @@
 # Estado atual
 
 Último commit conhecido: 93de83d (dash). Testes: `jogo` ~33,9 mil verificações, `colisao` 95,
-`gerador` ~369 mil, `sprites` ~19,5 mil, `separacao` OK, tudo passando. Catana adicionada (em
-construção do novo rumo do jogo - anti-herói, cadeia, bullet hell, roguelike).
+`gerador` ~369 mil, `sprites` ~19,5 mil, `separacao` OK. Catana + arma (as duas juntas: esquerdo
+atira, direito corta) no novo rumo do jogo - anti-herói, cadeia, bullet hell, roguelike.
 
 ## Pronto
 Colisão completa · Entidade/Cena/Character · Jogador e Inimigo (3 tipos) · andares procedurais com
 portas, chefe, minimapa e dificuldade crescente · sprites por direção com passos · parry com anel e HUD
-· dash com recarga, rastro e barra no HUD · catana (golpe em arco, dano, empurrão).
+· dash com recarga, rastro e barra no HUD · arma de fogo e catana (golpe em arco, dano, empurrão).
 
 ## Limitações conhecidas
 - Visual real (raylib) nunca verificado pelo Claude; só lógica e o atlas ampliado (`docs/sprites.png`).

@@ -24,7 +24,14 @@ constexpr float DASH_MULT_VEL = 3.4f;   // velocidade do dash = JOGADOR_VELOCIDA
 constexpr float DASH_DURACAO  = 0.16f;  // segundos de arranque
 constexpr float DASH_RECARGA  = 0.9f;   // segundos até poder dar outro
 
-// Catana do jogador: golpe em arco na frente (botão esquerdo, para onde o mouse aponta)
+// Arma de fogo do jogador (botão esquerdo, para onde o mouse aponta)
+constexpr float ARMA_CADENCIA     = 0.14f;  // segundos entre tiros
+constexpr float ARMA_VELOCIDADE   = 24.0f;
+constexpr float ARMA_DANO         = 1.0f;
+constexpr float ARMA_ALCANCE      = 40.0f;
+constexpr float ARMA_ESPALHAMENTO = 0.04f;  // radianos de imprecisão para cada lado
+
+// Catana do jogador: golpe em arco na frente (botão direito, para onde o mouse aponta)
 constexpr float CATANA_DANO     = 3.0f;
 constexpr float CATANA_ALCANCE  = 2.2f;   // do centro do jogador até o inimigo
 constexpr float CATANA_ARCO     = 2.0f;   // abertura total do golpe (radianos, ~115 graus)

@@ -29,8 +29,8 @@
   `aplicacao` (`eng::Jogo`, `executar`, passo fixo com interpolação).
 
 ## Jogo (`game`)
-- `Jogador : Character`: WASD, mira com mouse, catana (golpe em arco, botão esquerdo), parry
-  (ESPAÇO / botão direito) e dash (SHIFT). Não atira mais: o tiro ficou para os inimigos.
+- `Jogador : Character`: WASD, mira com mouse, arma (tiro, botão esquerdo), catana (golpe em
+  arco, botão direito), parry (ESPAÇO) e dash (SHIFT).
 - `Inimigo : Character`: IA com linha de visão; `ConfigInimigo` (dados) + `bandido()/brutamontes()/chefe()`.
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.

@@ -66,7 +66,7 @@ void MeuJogo::desenhar(float alpha) {
 
 void MeuJogo::desenharHud() const {
     DrawFPS(10, 10);
-    DrawText("WASD: mover | mouse: mirar e cortar | ESPACO / direito: defender | SHIFT: dash | F1: debug", 10, 34, 18, RAYWHITE);
+    DrawText("WASD: mover | esquerdo: atirar | direito: cortar | ESPACO: defender | SHIFT: dash | F1: debug", 10, 34, 18, RAYWHITE);
 
     // vida do jogador: um quadrado por ponto de vida
     const int total = static_cast<int>(jogador_->vidaMaxima());

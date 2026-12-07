@@ -562,26 +562,61 @@ static void teste_parry_so_tiros_inimigos() {
     VERIFICAR(!n.j->defendendo());
 }
 
-static void teste_parry_botao_direito_e_acerto_recarrega() {
-    std::printf("parry: botao direito tambem defende; acertar devolve a recarga\n");
+static void teste_parry_acerto_recarrega() {
+    std::printf("parry: acertar devolve a recarga (da para defender de novo logo)\n");
     comecar();
     Mundo m;
     m.j->teletransportar(col::Vec2{0, 0});
     rodar(m, 2);
     m.j->definirMira(col::Vec2{-8, 0});
     tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 8.0f);
-    stub::mouse[MOUSE_BUTTON_RIGHT] = true;  // segurar nao repete: so a borda conta
+    apertarDefesa();
     rodar(m, 1);
     VERIFICAR(m.j->defendendo());
     rodar(m, 40);
     VERIFICAR(m.j->tirosRefletidos() == 1);
     VERIFICAR(m.j->prontidaParry() > 0.7f);  // acertou: recarga curta (0,15 s) e ja passou
-    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
-    rodar(m, 5);
-    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
+    apertarDefesa();
     rodar(m, 1);
-    VERIFICAR(m.j->defendendo());  // novo clique = nova defesa
+    VERIFICAR(m.j->defendendo());  // nova defesa imediata
+
+    // o botao direito e da catana: nao defende
+    comecar();
+    Mundo n;
+    n.j->teletransportar(col::Vec2{0, 0});
+    rodar(n, 2);
+    n.j->definirMira(col::Vec2{-8, 0});
+    tiroInimigo(n, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 8.0f);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
+    rodar(n, 40);
+    VERIFICAR(n.j->tirosRefletidos() == 0);
+    VERIFICAR(n.j->vida() < n.j->vidaMaxima());  // o tiro acertou mesmo
     limparEntrada();
+}
+
+static void teste_arma_do_jogador() {
+    std::printf("arma: botao esquerdo atira e o tiro acerta o alvo; direito nao atira\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    m.j->definirMira(col::Vec2{0, -15});
+    rodar(m, 2);
+    m.cena.criar<Alvo>(col::Vec2{0, -6}, 3.0f);
+    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    int maxProj = 0;
+    for (int i = 0; i < 120 && m.cena.contar<Alvo>() > 0; ++i) {
+        rodar(m, 1);
+        maxProj = std::max(maxProj, m.cena.contar<eng::Projetil>());
+    }
+    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+    VERIFICAR(maxProj > 0);
+    VERIFICAR(m.cena.contar<Alvo>() == 0);  // 3 de vida, 1 de dano por tiro
+    rodar(m, 60);
+    VERIFICAR(m.cena.contar<eng::Projetil>() == 0);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;  // o direito e da catana, nao atira
+    rodar(m, 10);
+    VERIFICAR(m.cena.contar<eng::Projetil>() == 0);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
 }
 
 static void apertarDash() { stub::toques[KEY_LEFT_SHIFT] = true; }
@@ -664,7 +699,7 @@ static void teste_catana() {
     m.cena.criar<Alvo>(col::Vec2{1.6f, -0.6f}, 3.0f);                     // morre num corte só
     rodar(m, 1);
 
-    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
     rodar(m, 1);
     VERIFICAR(perto(frente->vida(), 97.0f));
     VERIFICAR(perto(diagonal->vida(), 97.0f));
@@ -679,16 +714,16 @@ static void teste_catana() {
     // ...mas corta depois da cadencia (0,35 s = 21 quadros)
     rodar(m, 12);
     VERIFICAR(perto(frente->vida(), 94.0f));
-    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
 
     // sem mira (mouse em cima do jogador) nao corta
     m.j->definirMira(m.j->pos());
     rodar(m, 30);
     const float vidaAntes = frente->vida();
-    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
     rodar(m, 5);
     VERIFICAR(perto(frente->vida(), vidaAntes));
-    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
 }
 
 static void teste_catana_nao_corta_pela_parede() {
@@ -701,10 +736,10 @@ static void teste_catana_nao_corta_pela_parede() {
     m.cena.criar<eng::Bloco>(col::Vec2{1.0f, 0.0f}, 0.4f, 2.0f, 2.0f, GRAY, jogo::camada::PAREDE);
     auto* atras = m.cena.criar<Alvo>(col::Vec2{1.8f, 0.0f}, 100.0f);
     rodar(m, 1);
-    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
     rodar(m, 1);
     VERIFICAR(perto(atras->vida(), 100.0f));
-    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
 }
 
 static void teste_tiro_acerta_alvo() {
@@ -1320,11 +1355,12 @@ int main() {
     teste_parry_janela_inteira();
     teste_parry_sem_mira_volta_por_onde_veio();
     teste_parry_so_tiros_inimigos();
-    teste_parry_botao_direito_e_acerto_recarrega();
+    teste_parry_acerto_recarrega();
     teste_dash();
     teste_dash_nao_atravessa_parede();
     teste_catana();
     teste_catana_nao_corta_pela_parede();
+    teste_arma_do_jogador();
     teste_tiro_acerta_alvo();
     teste_tiro_para_na_parede();
     teste_dano();

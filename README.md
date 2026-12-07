@@ -22,8 +22,8 @@ Apague a pasta `build` se trocar de compilador.
 Os personagens têm sprites minimalistas que **mudam conforme a direção em que andam**
 (de frente, de costas e de lado, com passos), desenhados por código — veja `docs/sprites.png`.
 
-**Controles:** WASD anda, mouse mira, botão esquerdo corta com a **catana**, **F1** mostra as
-colisões, **ESPAÇO** ou **botão direito** defende (parry, veja abaixo), **SHIFT** dá um dash,
+**Controles:** WASD anda, mouse mira, botão esquerdo atira, **botão direito** corta com a **catana**,
+**F1** mostra as colisões, **ESPAÇO** defende (parry, veja abaixo), **SHIFT** dá um dash,
 **R** reinicia depois de morrer, **E** desce para o próximo andar depois de derrotar o chefe.
 
 ## Estrutura
@@ -58,7 +58,7 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 |---|---|
 | `config_jogo.h` | Camadas de colisão, tamanho das salas e números de balanceamento. |
 | `arte_personagem.*` | A arte 16x16 dos personagens (atlas 3x3) com cores e acessório (máscara, chifres, coroa) por estilo. Não usa o raylib. |
-| `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, catana (golpe em arco), defesa (parry) e dash. |
+| `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma (tiro), catana (golpe em arco), defesa (parry) e dash. |
 | `inimigo.*` | `Inimigo : Character`: persegue, mantém distância, circula e atira com linha de visão. `ConfigInimigo` define os tipos (`bandido`, `brutamontes`). |
 | `andar.*` | Constrói cada sala do mapa gerado (paredes com vão, portas, obstáculos), tranca as portas ao entrar, faz os inimigos surgirem, abre ao limpar e guarda o chefe. Também desenha o minimapa. |
 | `meu_jogo.*` | `MeuJogo : eng::Jogo`: liga tudo, desce de andar e desenha o HUD. |
@@ -88,16 +88,15 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
     cena.criar<Chefe>(col::Vec2{0, 0});
 
 ## Catana
-- O ataque do jogador é um golpe em arco: botão esquerdo corta tudo que estiver a até 2,2
+- Além da arma, o jogador tem um golpe em arco: **botão direito** corta tudo que estiver a até 2,2
   unidades, dentro de ~115° para o lado do mouse. Segurar repete no ritmo da cadência (0,35 s).
 - O corte não atravessa parede: inimigo atrás de um bloco não leva dano.
 - O dano empurra o inimigo para longe de você (o mesmo empurrão que você leva quando é acertado).
-- Ajustes em `game/config_jogo.h` (`CATANA_*`). Os inimigos continuam atirando; a defesa contra
-  balas é o parry abaixo.
+- Ajustes em `game/config_jogo.h` (`CATANA_*`).
 
 ## Defesa (parry)
 - Quando um tiro inimigo estiver bem perto (raio de 1,9 unidades; aparece um anel em volta do jogador),
-  aperte **ESPAÇO** ou o **botão direito**: a defesa fica ativa por 0,2 s e **reflete** todo tiro inimigo
+  aperte **ESPAÇO**: a defesa fica ativa por 0,2 s e **reflete** todo tiro inimigo
   que estiver no raio, inclusive os que chegarem durante a janela.
 - O tiro volta para onde o **mouse** aponta (sem mira, volta por onde veio), com +30% de velocidade e
   **o dobro do dano**, e agora acerta inimigos em vez de você. Cada tiro só é refletido uma vez.
@@ -167,7 +166,7 @@ Compilados junto com o jogo (desligue com `-DCOMPILAR_TESTES=OFF`):
 |---|---|
 | `colisao` | 95 verificações do sistema de colisão (inclui testes aleatórios). |
 | `gerador` | Regras do mapa (árvore conectada, portas simétricas, sala final) em milhares de andares. |
-| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Inclui o parry (alcance, janela, recarga, tiro refletido machuca o inimigo), o dash (velocidade, direção travada, mira como fallback, recarga e colisão com a parede) e a catana (arco, alcance, cadência, parede no meio e sem mira). Confere também que nenhuma textura vaza ao fechar a janela e que o sprite segue a direção em que se anda (jogador e inimigos). |
+| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Inclui o parry (alcance, janela, recarga, tiro refletido machuca o inimigo), o dash (velocidade, direção travada, mira como fallback, recarga e colisão com a parede), a catana (arco, alcance, cadência, parede no meio e sem mira) e a arma do jogador (botão esquerdo atira, direito não). Confere também que nenhuma textura vaza ao fechar a janela e que o sprite segue a direção em que se anda (jogador e inimigos). |
 | `sprites` | Animador (direções, diagonais, parado, passos pela distância), pixel art e todos os quadros da arte (formato, pés no chão, só as pernas mudam). `PREVIEW_PPM=atlas.ppm ./teste_sprites` salva o atlas ampliado. |
 | `separacao` | `engine/` não depende de `game/`. |
 

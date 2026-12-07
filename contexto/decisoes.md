@@ -20,9 +20,10 @@
 - **Novo rumo do jogo** (pedido do usuário, em construção): anti-herói com catana e partes
   robóticas fugindo da cadeia; enfrenta bandidos E heróis; bullet hell; roguelike. Visual
   **confirmado: 3D inclinado com sprites 2D** (estilo Gungeon) em vez de 2D puro.
-- **Catana no lugar da arma de fogo do jogador**: o golpe usa `consultarCirculo` + filtro de
-  ângulo + raycast contra parede (não corta através de muro). Os inimigos continuam atirando;
-  o parry é a defesa contra balas. Se o usuário quiser a arma de volta, é re-adicionar no Jogador.
+- **Catana E arma de fogo** (o usuário pediu os dois): esquerdo atira, direito corta,
+  ESPAÇO defende, SHIFT dá dash. Convenção de shooter (ataque no esquerdo, melee no direito).
+  O golpe usa `consultarCirculo` + filtro de ângulo + raycast contra parede (não corta através
+  de muro); o parry deixou de usar o botão direito.
 - **Determinismo**: mesma `(semente, andar)` → mesmo andar em qualquer SO.
 - Bug já resolvido a lembrar: não guardar ponteiro de projétil depois de a cena poder destruí-lo
   (use `contar<>` ou paraCada); entidades criadas num update só entram no fim dele.
