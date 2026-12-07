@@ -23,7 +23,8 @@ Os personagens têm sprites minimalistas que **mudam conforme a direção em que
 (de frente, de costas e de lado, com passos), desenhados por código — veja `docs/sprites.png`.
 
 **Controles:** WASD anda, mouse mira, botão esquerdo atira, **F1** mostra as colisões,
-**ESPAÇO** ou **botão direito** defende (parry, veja abaixo), **R** reinicia depois de morrer, **E** desce para o próximo andar depois de derrotar o chefe.
+**ESPAÇO** ou **botão direito** defende (parry, veja abaixo), **SHIFT** dá um dash, **R** reinicia
+depois de morrer, **E** desce para o próximo andar depois de derrotar o chefe.
 
 ## Estrutura
 
@@ -57,7 +58,7 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 |---|---|
 | `config_jogo.h` | Camadas de colisão, tamanho das salas e números de balanceamento. |
 | `arte_personagem.*` | A arte 16x16 dos personagens (atlas 3x3) com cores e acessório (máscara, chifres, coroa) por estilo. Não usa o raylib. |
-| `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma e defesa (parry). |
+| `jogador.*` | `Jogador : Character`: WASD, mira com o mouse, arma, defesa (parry) e dash. |
 | `inimigo.*` | `Inimigo : Character`: persegue, mantém distância, circula e atira com linha de visão. `ConfigInimigo` define os tipos (`bandido`, `brutamontes`). |
 | `andar.*` | Constrói cada sala do mapa gerado (paredes com vão, portas, obstáculos), tranca as portas ao entrar, faz os inimigos surgirem, abre ao limpar e guarda o chefe. Também desenha o minimapa. |
 | `meu_jogo.*` | `MeuJogo : eng::Jogo`: liga tudo, desce de andar e desenha o HUD. |
@@ -95,6 +96,16 @@ O teste `separacao` falha se isso acontecer. Já o `game/` usa o `engine/` à vo
 - Errar custa caro: 0,8 s de espera antes de poder defender de novo (barra azul no HUD).
   Refletir de verdade quase zera a espera (0,15 s).
 - Ajustes em `game/config_jogo.h` (`PARRY_*`). No framework, `eng::Projetil::refletir(...)` faz o trabalho.
+
+## Dash
+- Aperte **SHIFT** para dar um arranque curto (0,16 s) na direção em que está **andando**; parado,
+  ele vai na direção do **mouse**.
+- A velocidade do dash é ~3,4× a normal e ele continua na mesma direção até acabar (trocar de tecla
+  no meio não muda o rumo). A colisão continua valendo: dá para dashar contra a parede, mas não
+  atravessá-la.
+- Depois de usar, espera 0,9 s para poder dar outro (barra verde no HUD). O personagem fica azulado
+  e deixa um rastro enquanto dura.
+- Ajustes em `game/config_jogo.h` (`DASH_*`).
 
 ## Sprites que mudam com a direção
 - Atlas de 3 colunas x 3 linhas: linhas = frente, costas, lado (para a direita; a esquerda é o espelho);
@@ -148,7 +159,7 @@ Compilados junto com o jogo (desligue com `-DCOMPILAR_TESTES=OFF`):
 |---|---|
 | `colisao` | 95 verificações do sistema de colisão (inclui testes aleatórios). |
 | `gerador` | Regras do mapa (árvore conectada, portas simétricas, sala final) em milhares de andares. |
-| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Inclui o parry (alcance, janela, recarga, tiro refletido machuca o inimigo). Confere também que nenhuma textura vaza ao fechar a janela e que o sprite segue a direção em que se anda (jogador e inimigos). |
+| `jogo` | Entidades, Character, projéteis, IA, portas, andares (alcance de cada porta, atravessar cada porta andando, trancar e abrir, chefe, descer de andar) e o jogo inteiro rodando pelo loop, com um raylib falso (`tests/stub`). Inclui o parry (alcance, janela, recarga, tiro refletido machuca o inimigo) e o dash (velocidade, direção travada, mira como fallback, recarga e colisão com a parede). Confere também que nenhuma textura vaza ao fechar a janela e que o sprite segue a direção em que se anda (jogador e inimigos). |
 | `sprites` | Animador (direções, diagonais, parado, passos pela distância), pixel art e todos os quadros da arte (formato, pés no chão, só as pernas mudam). `PREVIEW_PPM=atlas.ppm ./teste_sprites` salva o atlas ampliado. |
 | `separacao` | `engine/` não depende de `game/`. |
 

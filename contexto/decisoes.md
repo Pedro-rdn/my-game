@@ -13,6 +13,10 @@
 - **Arte por código** (grades de texto 16x16 + paleta): sem arquivos, fácil de variar por estilo.
 - **Parry**: janela de 0,2 s em vez de frame exato (mais justo); errar custa 0,8 s, acertar devolve a
   recarga; tiro volta para o mouse com dano x2 e só pode ser refletido uma vez.
+- **Dash**: arranque de 0,16 s a ~3,4x a velocidade, com 0,9 s de recarga. A direção é travada no
+  começo (input; parado usa a mira) para não "cambalear" se o jogador soltar a tecla. Usa o mesmo
+  `andar()` do Character, então colisão/deslize continuam valendo. Sem invulnerabilidade: é
+  mobilidade, não defesa (o parry já cobre isso).
 - **Determinismo**: mesma `(semente, andar)` → mesmo andar em qualquer SO.
 - Bug já resolvido a lembrar: não guardar ponteiro de projétil depois de a cena poder destruí-lo
   (use `contar<>` ou paraCada); entidades criadas num update só entram no fim dele.

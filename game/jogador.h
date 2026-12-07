@@ -19,9 +19,14 @@ public:
     float prontidaParry() const;
     int   tirosRefletidos() const { return refletidos_; }
 
+    // Dash: arranque rápido na direção em que anda (parado, na direção da mira).
+    bool  dashando() const { return dashTempo_ > 0.0f; }
+    float prontidaDash() const;
+
 protected:
     // Morrer não remove o jogador da cena: ele fica caído e o jogo decide o que fazer.
     void aoMorrer() override {}
+    Color tinta() const override;  // azulado enquanto dá o dash
 
 private:
     static Config criarConfig();
@@ -38,6 +43,10 @@ private:
     float brilhoParry_ = 0.0f;   // anel dourado depois de refletir
     int   refletidos_ = 0;
     bool  botaoDireitoAntes_ = false;
+
+    float     dashTempo_ = 0.0f;  // quanto falta do arranque
+    float     dashRecarga_ = 0.0f;
+    col::Vec2 dashDir_;
 };
 
 }  // namespace jogo

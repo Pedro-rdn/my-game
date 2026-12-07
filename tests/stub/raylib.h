@@ -29,7 +29,8 @@ struct Ray { Vector3 position, direction; };
 #define RAYWHITE  CLITERAL(Color){ 245, 245, 245, 255 }
 
 enum { FLAG_VSYNC_HINT = 0x40, FLAG_MSAA_4X_HINT = 0x20, FLAG_WINDOW_RESIZABLE = 4 };
-enum { KEY_SPACE = 32, KEY_A = 65, KEY_D = 68, KEY_E = 69, KEY_R = 82, KEY_S = 83, KEY_W = 87, KEY_F1 = 290 };
+enum { KEY_SPACE = 32, KEY_A = 65, KEY_D = 68, KEY_E = 69, KEY_R = 82, KEY_S = 83, KEY_W = 87, KEY_F1 = 290,
+       KEY_LEFT_SHIFT = 340, KEY_RIGHT_SHIFT = 344 };
 enum { MOUSE_BUTTON_LEFT = 0, MOUSE_BUTTON_RIGHT = 1 };
 enum { CAMERA_PERSPECTIVE = 0 };
 enum { TEXTURE_FILTER_POINT = 0 };

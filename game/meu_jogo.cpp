@@ -66,7 +66,7 @@ void MeuJogo::desenhar(float alpha) {
 
 void MeuJogo::desenharHud() const {
     DrawFPS(10, 10);
-    DrawText("WASD: mover | mouse: mirar e atirar | ESPACO / botao direito: defender (reflete tiros) | F1: debug", 10, 34, 18, RAYWHITE);
+    DrawText("WASD: mover | mouse: mirar e atirar | ESPACO / direito: defender | SHIFT: dash | F1: debug", 10, 34, 18, RAYWHITE);
 
     // vida do jogador: um quadrado por ponto de vida
     const int total = static_cast<int>(jogador_->vidaMaxima());
@@ -76,15 +76,19 @@ void MeuJogo::desenharHud() const {
         DrawRectangle(10 + i * 26, 62, 22, 22, cor);
     }
 
-    // defesa: barra que enche até ficar pronta (azul claro = pronta)
+    // defesa e dash: barras que enchem até ficarem prontas (cor viva = pronta)
     const float pronta = jogador_->prontidaParry();
+    const float dash = jogador_->prontidaDash();
     DrawRectangle(10, 90, 104, 8, Color{30, 40, 50, 200});
     DrawRectangle(12, 92, static_cast<int>(100 * pronta), 4,
                   pronta >= 1.0f ? Color{120, 230, 255, 255} : Color{80, 110, 130, 255});
+    DrawRectangle(120, 90, 104, 8, Color{30, 50, 40, 200});
+    DrawRectangle(122, 92, static_cast<int>(100 * dash), 4,
+                  dash >= 1.0f ? Color{150, 230, 160, 255} : Color{80, 120, 90, 255});
 
     DrawText(TextFormat("Andar %d   Salas %d/%d   Inimigos: %d", andar_.numero(), andar_.salasLimpas(),
                         andar_.totalSalas(), andar_.inimigosRestantes()),
-             10, 92, 20, RAYWHITE);
+             10, 104, 20, RAYWHITE);
 
     andar_.desenharMinimapa(GetScreenWidth() - 20, 20);
 

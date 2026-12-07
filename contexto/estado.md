@@ -1,11 +1,13 @@
 # Estado atual
 
 Último commit conhecido: dcb7879 (parry). Testes: `jogo` ~33,8 mil verificações, `colisao` 95,
-`gerador` ~369 mil, `sprites` ~19,5 mil, `separacao` OK, tudo passando no sandbox.
+`gerador` ~369 mil, `sprites` ~19,5 mil, `separacao` OK, tudo passando. Dash adicionado: `jogo`
+agora com 33.835 verificações.
 
 ## Pronto
 Colisão completa · Entidade/Cena/Character · Jogador e Inimigo (3 tipos) · andares procedurais com
-portas, chefe, minimapa e dificuldade crescente · sprites por direção com passos · parry com anel e HUD.
+portas, chefe, minimapa e dificuldade crescente · sprites por direção com passos · parry com anel e HUD
+· dash com recarga, rastro e barra no HUD.
 
 ## Limitações conhecidas
 - Visual real (raylib) nunca verificado pelo Claude; só lógica e o atlas ampliado (`docs/sprites.png`).

@@ -19,6 +19,11 @@ constexpr float JOGADOR_VELOCIDADE   = 6.5f;
 constexpr float JOGADOR_RAIO         = 0.4f;
 constexpr float JOGADOR_INVULNERAVEL = 0.8f;   // segundos sem dano depois de ser acertado
 
+// Dash: SHIFT dá um arranque rápido na direção em que se anda (parado, na direção da mira).
+constexpr float DASH_MULT_VEL = 3.4f;   // velocidade do dash = JOGADOR_VELOCIDADE * isto
+constexpr float DASH_DURACAO  = 0.16f;  // segundos de arranque
+constexpr float DASH_RECARGA  = 0.9f;   // segundos até poder dar outro
+
 // Arma do jogador
 constexpr float ARMA_CADENCIA     = 0.14f;  // segundos entre tiros
 constexpr float ARMA_VELOCIDADE   = 24.0f;

@@ -584,6 +584,71 @@ static void teste_parry_botao_direito_e_acerto_recarrega() {
     limparEntrada();
 }
 
+static void apertarDash() { stub::toques[KEY_LEFT_SHIFT] = true; }
+
+static void teste_dash() {
+    std::printf("dash: arranque rapido, direcao travada, mira como fallback e recarga\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    m.j->definirMira(col::Vec2{0, -15});
+    rodar(m, 2);
+    VERIFICAR(!m.j->dashando());
+    VERIFICAR(perto(m.j->prontidaDash(), 1.0f));
+
+    const float x0 = m.j->pos().x, y0 = m.j->pos().y;
+    stub::teclas[KEY_D] = true;
+    apertarDash();
+    rodar(m, 1);
+    VERIFICAR(m.j->dashando());
+    VERIFICAR(m.j->prontidaDash() < 0.5f);  // a recarga comecou
+
+    // Trocar a tecla no meio do dash nao muda a direcao (o arranque e travado).
+    stub::teclas[KEY_D] = false;
+    stub::teclas[KEY_A] = true;
+    rodar(m, 5);
+    stub::teclas[KEY_A] = false;
+    rodar(m, 7);
+    VERIFICAR(!m.j->dashando());
+    const float andou = m.j->pos().x - x0;
+    VERIFICAR(andou > 3.2f && andou < 4.2f);  // bem mais que andar (~1,1 no mesmo tempo)
+    VERIFICAR(perto(m.j->pos().y, y0, 0.01f));
+    VERIFICAR(vistaDoSprite(*m.j) == 2 && !m.j->sprite().espelhar);  // olhou para a direita
+
+    // Em recarga, apertar de novo nao da outro dash.
+    rodar(m, 2);
+    apertarDash();
+    rodar(m, 1);
+    VERIFICAR(!m.j->dashando());
+
+    // Depois da recarga, parado, o dash vai na direcao da mira (mouse).
+    rodar(m, 50);
+    VERIFICAR(perto(m.j->prontidaDash(), 1.0f));
+    const col::Vec2 antes = m.j->pos();
+    m.j->definirMira(antes + col::Vec2{0, -15});
+    apertarDash();
+    rodar(m, 12);
+    VERIFICAR(!m.j->dashando());
+    VERIFICAR(antes.y - m.j->pos().y > 3.2f);   // foi para a mira (y negativo)
+    VERIFICAR(perto(m.j->pos().x, antes.x, 0.01f));
+    VERIFICAR(vistaDoSprite(*m.j) == 1);        // de costas
+}
+
+static void teste_dash_nao_atravessa_parede() {
+    std::printf("dash: respeita a colisao e para na parede\n");
+    comecar();
+    Mundo m;
+    const float parede = jogo::cfg::SALA_PROFUNDIDADE * 0.5f;  // face interna da parede Sul
+    m.j->teletransportar(col::Vec2{5.0f, parede - 2.0f});      // longe do vao da porta
+    rodar(m, 2);
+    stub::teclas[KEY_S] = true;
+    apertarDash();
+    rodar(m, 20);
+    stub::teclas[KEY_S] = false;
+    VERIFICAR(m.j->pos().y <= parede - jogo::cfg::JOGADOR_RAIO + 0.02f);
+    VERIFICAR(m.j->pos().y > parede - 1.0f);  // chegou perto da parede
+}
+
 static void teste_tiro_acerta_alvo() {
     std::printf("tiro: acerta o alvo e some\n");
     comecar();
@@ -1191,6 +1256,8 @@ int main() {
     teste_parry_sem_mira_volta_por_onde_veio();
     teste_parry_so_tiros_inimigos();
     teste_parry_botao_direito_e_acerto_recarrega();
+    teste_dash();
+    teste_dash_nao_atravessa_parede();
     teste_tiro_acerta_alvo();
     teste_tiro_para_na_parede();
     teste_dano();

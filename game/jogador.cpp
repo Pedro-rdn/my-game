@@ -35,6 +35,15 @@ float Jogador::prontidaParry() const {
     return 1.0f - std::min(1.0f, recargaParry_ / cfg::PARRY_RECARGA);
 }
 
+float Jogador::prontidaDash() const {
+    return 1.0f - std::min(1.0f, dashRecarga_ / cfg::DASH_RECARGA);
+}
+
+Color Jogador::tinta() const {
+    if (dashando() && !morto()) return Color{150, 220, 255, 235};
+    return Character::tinta();
+}
+
 // Reflete todo tiro inimigo que esteja perto o bastante. Devolve quantos foram.
 int Jogador::refletirTirosProximos(col::Vec2 paraMira) {
     int n = 0;
@@ -72,6 +81,15 @@ void Jogador::tentarDefesa(col::Vec2 paraMira) {
 }
 
 void Jogador::desenhar(const Camera3D& cam, float alpha) const {
+    // Rastro do dash: fantasmas para trás, mais fracos quanto mais longe.
+    if (dashando() && !morto()) {
+        col::Vec2 p = posInterpolada(alpha);
+        for (int i = 3; i >= 1; --i) {
+            col::Vec2 fantasma = p - dashDir_ * (0.16f * static_cast<float>(i));
+            sprite().desenhar(cam, Vector3{fantasma.x, 0.0f, fantasma.y},
+                              Color{120, 200, 255, static_cast<unsigned char>(90 - i * 22)});
+        }
+    }
     Character::desenhar(cam, alpha);
     if (morto()) return;
     col::Vec2 p = posInterpolada(alpha);
@@ -87,6 +105,8 @@ void Jogador::atualizar(float dt) {
     janelaParry_ = std::max(0.0f, janelaParry_ - dt);
     recargaParry_ = std::max(0.0f, recargaParry_ - dt);
     brilhoParry_ = std::max(0.0f, brilhoParry_ - dt);
+    dashTempo_ = std::max(0.0f, dashTempo_ - dt);
+    dashRecarga_ = std::max(0.0f, dashRecarga_ - dt);
     if (morto()) return;
 
     // Andar
@@ -96,10 +116,25 @@ void Jogador::atualizar(float dt) {
     if (IsKeyDown(KEY_A)) dir.x -= 1.0f;
     if (IsKeyDown(KEY_D)) dir.x += 1.0f;
     float len = col::comprimento(dir);
-    if (len > 0.0f) andar(dir / len, dt);
+    col::Vec2 dirEntrada = len > 0.0f ? dir / len : col::Vec2{0.0f, 0.0f};
 
     // Mirar (o sprite vira para onde se ANDA, não para onde se mira)
     col::Vec2 paraMira = mira_ - pos_;
+
+    // Dash: SHIFT dispara um arranque curto. Parado, ele vai na direção da mira.
+    if ((IsKeyPressed(KEY_LEFT_SHIFT) || IsKeyPressed(KEY_RIGHT_SHIFT)) &&
+        dashTempo_ <= 0.0f && dashRecarga_ <= 0.0f) {
+        col::Vec2 d = len > 0.0f ? dirEntrada : col::normalizado(paraMira);
+        if (col::comprimento(d) > 0.05f) {
+            dashDir_ = d;
+            dashTempo_ = cfg::DASH_DURACAO;
+            dashRecarga_ = cfg::DASH_RECARGA;
+        }
+    }
+
+    // Durante o dash, só o arranque move (e ele não pode ser reiniciado: a recarga segura).
+    if (dashTempo_ > 0.0f) andar(dashDir_ * cfg::DASH_MULT_VEL, dt);
+    else if (len > 0.0f) andar(dirEntrada, dt);
 
     // Defender (parry)
     tentarDefesa(paraMira);
