@@ -63,6 +63,7 @@ void DrawCubeWires(Vector3, float, float, float, Color);
 void DrawCylinder(Vector3, float, float, float, int, Color);
 void DrawSphere(Vector3, float, Color);
 void DrawCircle3D(Vector3, float, Vector3, float, Color);
+void DrawLine3D(Vector3, Vector3, Color);
 void DrawBillboardRec(Camera3D, Texture2D, Rectangle, Vector3, Vector2, Color);
 void DrawRectangle(int, int, int, int, Color);
 void DrawFPS(int, int);

@@ -68,6 +68,7 @@ void DrawCubeWires(Vector3, float, float, float, Color) { ++stub::chamadasDeDese
 void DrawCylinder(Vector3, float, float, float, int, Color) { ++stub::chamadasDeDesenho; }
 void DrawSphere(Vector3, float, Color) { ++stub::chamadasDeDesenho; }
 void DrawCircle3D(Vector3, float, Vector3, float, Color) { ++stub::chamadasDeDesenho; }
+void DrawLine3D(Vector3, Vector3, Color) { ++stub::chamadasDeDesenho; }
 void DrawBillboardRec(Camera3D, Texture2D, Rectangle, Vector3, Vector2, Color) {
     ++stub::chamadasDeDesenho;
 }

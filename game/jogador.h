@@ -3,7 +3,8 @@
 
 namespace jogo {
 
-// O personagem controlado pelo jogador: WASD anda, o mouse mira, botão esquerdo atira.
+// O personagem controlado pelo jogador: WASD anda, o mouse mira, botão esquerdo corta
+// com a catana, SHIFT dá o dash e ESPAÇO/botão direito defende (parry).
 class Jogador : public eng::Character {
 public:
     explicit Jogador(col::Vec2 pos);
@@ -31,12 +32,14 @@ protected:
 private:
     static Config criarConfig();
 
-    eng::ConfigTiro tiro_;
-    col::Vec2       mira_;
-    float           recarga_ = 0.0f;
+    // Corta tudo o que está no arco (alcance e ângulo) na frente, sem atravessar parede.
+    // Devolve quantos inimigos acertou.
+    int golpear(col::Vec2 direcao);
 
     void tentarDefesa(col::Vec2 paraMira);
     int  refletirTirosProximos(col::Vec2 paraMira);
+
+    col::Vec2 mira_;
 
     float janelaParry_ = 0.0f;
     float recargaParry_ = 0.0f;
@@ -47,6 +50,10 @@ private:
     float     dashTempo_ = 0.0f;  // quanto falta do arranque
     float     dashRecarga_ = 0.0f;
     col::Vec2 dashDir_;
+
+    float     golpeRecarga_ = 0.0f;
+    float     golpeVisual_ = 0.0f;  // quanto falta do corte desenhado
+    col::Vec2 golpeDir_;
 };
 
 }  // namespace jogo

@@ -29,12 +29,13 @@
   `aplicacao` (`eng::Jogo`, `executar`, passo fixo com interpolação).
 
 ## Jogo (`game`)
-- `Jogador : Character`: WASD, mira com mouse, tiro, parry (ESPAÇO / botão direito) e dash (SHIFT).
+- `Jogador : Character`: WASD, mira com mouse, catana (golpe em arco, botão esquerdo), parry
+  (ESPAÇO / botão direito) e dash (SHIFT). Não atira mais: o tiro ficou para os inimigos.
 - `Inimigo : Character`: IA com linha de visão; `ConfigInimigo` (dados) + `bandido()/brutamontes()/chefe()`.
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.
 - `MeuJogo : eng::Jogo`: andares, `E` desce, `R` reinicia, `F1` debug, HUD.
-- Números de balanceamento: `game/config_jogo.h` (incl. `PARRY_*` e `DASH_*`).
+- Números de balanceamento: `game/config_jogo.h` (incl. `CATANA_*`, `PARRY_*` e `DASH_*`).
 
 ## Convenções
 - Atlas de sprites: 3 colunas (parado, passo A, passo B) × 3 linhas (frente, costas, lado p/ direita;

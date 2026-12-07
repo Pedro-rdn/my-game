@@ -5,6 +5,8 @@
 #include "game/config_jogo.h"
 
 #include <algorithm>
+#include <cmath>
+#include <vector>
 
 namespace jogo {
 
@@ -22,14 +24,7 @@ eng::Character::Config Jogador::criarConfig() {
     return c;
 }
 
-Jogador::Jogador(col::Vec2 pos) : Character(criarConfig(), pos), mira_(pos) {
-    tiro_.dano = cfg::ARMA_DANO;
-    tiro_.velocidade = cfg::ARMA_VELOCIDADE;
-    tiro_.alcance = cfg::ARMA_ALCANCE;
-    tiro_.raio = 0.12f;
-    tiro_.cor = YELLOW;
-    tiro_.mascaraImpacto = camada::PAREDE | camada::INIMIGO;
-}
+Jogador::Jogador(col::Vec2 pos) : Character(criarConfig(), pos), mira_(pos) {}
 
 float Jogador::prontidaParry() const {
     return 1.0f - std::min(1.0f, recargaParry_ / cfg::PARRY_RECARGA);
@@ -80,6 +75,32 @@ void Jogador::tentarDefesa(col::Vec2 paraMira) {
     }
 }
 
+// Golpe em arco: consulta os inimigos num círculo e filtra os que estão no ângulo.
+int Jogador::golpear(col::Vec2 direcao) {
+    golpeDir_ = direcao;
+    golpeVisual_ = cfg::CATANA_VISUAL;
+
+    int acertos = 0;
+    std::vector<col::Id> ids;
+    cena()->colisao().consultarCirculo(pos_, cfg::CATANA_ALCANCE, camada::INIMIGO, ids);
+    const float cossenoDoArco = std::cos(cfg::CATANA_ARCO * 0.5f);
+    for (col::Id id : ids) {
+        const col::Corpo* corpo = cena()->colisao().obter(id);
+        if (!corpo || !corpo->usuario) continue;
+        const col::Vec2 para = corpo->pos - pos_;
+        const float dist = col::comprimento(para);
+        if (dist > 1e-4f) {
+            if (col::dot(para / dist, direcao) < cossenoDoArco) continue;  // fora do arco
+            // não corta através da parede
+            if (cena()->colisao().raycast(pos_, para, dist, camada::PAREDE).acertou) continue;
+        }
+        static_cast<eng::Entidade*>(corpo->usuario)->receberDano(cfg::CATANA_DANO,
+                                                                col::normalizado(para));
+        ++acertos;
+    }
+    return acertos;
+}
+
 void Jogador::desenhar(const Camera3D& cam, float alpha) const {
     // Rastro do dash: fantasmas para trás, mais fracos quanto mais longe.
     if (dashando() && !morto()) {
@@ -93,6 +114,26 @@ void Jogador::desenhar(const Camera3D& cam, float alpha) const {
     Character::desenhar(cam, alpha);
     if (morto()) return;
     col::Vec2 p = posInterpolada(alpha);
+
+    // Corte da catana: um arco que se abre e some.
+    if (golpeVisual_ > 0.0f) {
+        const float t = 1.0f - golpeVisual_ / cfg::CATANA_VISUAL;  // 0 -> 1
+        const float base = std::atan2(golpeDir_.y, golpeDir_.x);
+        const float meia = cfg::CATANA_ARCO * 0.5f;
+        const float raio = 0.7f + (cfg::CATANA_ALCANCE - 0.7f) * t;
+        const Color cor{200, 240, 255, static_cast<unsigned char>(230.0f * (1.0f - t))};
+        const int segmentos = 10;
+        col::Vec2 anterior{};
+        for (int i = 0; i <= segmentos; ++i) {
+            const float a = base - meia + 2.0f * meia * (static_cast<float>(i) / segmentos);
+            const col::Vec2 ponto = p + col::Vec2{std::cos(a), std::sin(a)} * raio;
+            if (i > 0)
+                DrawLine3D(Vector3{anterior.x, 0.6f, anterior.y},
+                           Vector3{ponto.x, 0.6f, ponto.y}, cor);
+            anterior = ponto;
+        }
+    }
+
     Vector3 centro{p.x, 0.05f, p.y};
     if (brilhoParry_ > 0.0f)
         DrawCircle3D(centro, cfg::PARRY_RAIO, Vector3{1, 0, 0}, 90.0f, Color{255, 220, 80, 255});
@@ -107,6 +148,8 @@ void Jogador::atualizar(float dt) {
     brilhoParry_ = std::max(0.0f, brilhoParry_ - dt);
     dashTempo_ = std::max(0.0f, dashTempo_ - dt);
     dashRecarga_ = std::max(0.0f, dashRecarga_ - dt);
+    golpeRecarga_ = std::max(0.0f, golpeRecarga_ - dt);
+    golpeVisual_ = std::max(0.0f, golpeVisual_ - dt);
     if (morto()) return;
 
     // Andar
@@ -139,13 +182,11 @@ void Jogador::atualizar(float dt) {
     // Defender (parry)
     tentarDefesa(paraMira);
 
-    // Atirar
-    recarga_ = std::max(0.0f, recarga_ - dt);
-    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && recarga_ <= 0.0f &&
+    // Catana: golpe em arco na direção da mira (segurar repete no ritmo da cadência)
+    if (IsMouseButtonDown(MOUSE_BUTTON_LEFT) && golpeRecarga_ <= 0.0f &&
         col::comprimento(paraMira) > 0.05f) {
-        float erro = cena()->sorteio(-1.0f, 1.0f) * cfg::ARMA_ESPALHAMENTO;
-        atirar(col::girar(col::normalizado(paraMira), erro), tiro_);
-        recarga_ = cfg::ARMA_CADENCIA;
+        golpear(col::normalizado(paraMira));
+        golpeRecarga_ = cfg::CATANA_CADENCIA;
     }
 }
 

@@ -649,17 +649,79 @@ static void teste_dash_nao_atravessa_parede() {
     VERIFICAR(m.j->pos().y > parede - 1.0f);  // chegou perto da parede
 }
 
+static void teste_catana() {
+    std::printf("catana: corta em arco na frente, com alcance, recarga e sem mira\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    m.j->definirMira(col::Vec2{15, 0});  // mira para +x
+    rodar(m, 2);
+    auto* frente     = m.cena.criar<Alvo>(col::Vec2{1.5f, 0.0f}, 100.0f);
+    auto* diagonal   = m.cena.criar<Alvo>(col::Vec2{1.2f, 1.0f}, 100.0f);  // ~40 graus: dentro
+    auto* tras       = m.cena.criar<Alvo>(col::Vec2{-1.5f, 0.0f}, 100.0f);
+    auto* longe      = m.cena.criar<Alvo>(col::Vec2{3.5f, 0.0f}, 100.0f);  // fora do alcance
+    auto* foraDoArco = m.cena.criar<Alvo>(col::Vec2{0.3f, 1.5f}, 100.0f);  // ~79 graus: fora
+    m.cena.criar<Alvo>(col::Vec2{1.6f, -0.6f}, 3.0f);                     // morre num corte só
+    rodar(m, 1);
+
+    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    rodar(m, 1);
+    VERIFICAR(perto(frente->vida(), 97.0f));
+    VERIFICAR(perto(diagonal->vida(), 97.0f));
+    VERIFICAR(perto(tras->vida(), 100.0f));
+    VERIFICAR(perto(longe->vida(), 100.0f));
+    VERIFICAR(perto(foraDoArco->vida(), 100.0f));
+    VERIFICAR(m.cena.contar<Alvo>() == 5);  // 6 criados, o fraco morreu
+
+    // recarga: segurando o botao, nao corta de novo em 10 quadros...
+    rodar(m, 10);
+    VERIFICAR(perto(frente->vida(), 97.0f));
+    // ...mas corta depois da cadencia (0,35 s = 21 quadros)
+    rodar(m, 12);
+    VERIFICAR(perto(frente->vida(), 94.0f));
+    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+
+    // sem mira (mouse em cima do jogador) nao corta
+    m.j->definirMira(m.j->pos());
+    rodar(m, 30);
+    const float vidaAntes = frente->vida();
+    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    rodar(m, 5);
+    VERIFICAR(perto(frente->vida(), vidaAntes));
+    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+}
+
+static void teste_catana_nao_corta_pela_parede() {
+    std::printf("catana: nao corta inimigo atras da parede\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    m.j->definirMira(col::Vec2{15, 0});
+    rodar(m, 2);
+    m.cena.criar<eng::Bloco>(col::Vec2{1.0f, 0.0f}, 0.4f, 2.0f, 2.0f, GRAY, jogo::camada::PAREDE);
+    auto* atras = m.cena.criar<Alvo>(col::Vec2{1.8f, 0.0f}, 100.0f);
+    rodar(m, 1);
+    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    rodar(m, 1);
+    VERIFICAR(perto(atras->vida(), 100.0f));
+    stub::mouse[MOUSE_BUTTON_LEFT] = false;
+}
+
 static void teste_tiro_acerta_alvo() {
     std::printf("tiro: acerta o alvo e some\n");
     comecar();
     Mundo m;
-    m.cena.criar<Alvo>(col::Vec2{0, -3}, 3.0f);
-    m.j->definirMira(col::Vec2{0, -10});
-    stub::mouse[MOUSE_BUTTON_LEFT] = true;
-    rodar(m, 100);
-    VERIFICAR(m.cena.contar<Alvo>() == 0);   // 3 de vida, 1 de dano por tiro
-    stub::mouse[MOUSE_BUTTON_LEFT] = false;
-    rodar(m, 120);
+    m.cena.criar<Alvo>(col::Vec2{0, -3}, 1.0f);
+    eng::ConfigTiro t;
+    t.dano = 1.0f;
+    t.velocidade = 24.0f;
+    t.raio = 0.12f;
+    t.mascaraImpacto = jogo::camada::PAREDE | jogo::camada::INIMIGO;
+    m.cena.criar<eng::Projetil>(col::Vec2{0, 0}, col::Vec2{0, -1}, t);
+    m.cena.atualizar(DT);
+    VERIFICAR(m.cena.contar<eng::Projetil>() == 1);
+    rodar(m, 30);
+    VERIFICAR(m.cena.contar<Alvo>() == 0);       // 1 de vida, 1 de dano
     VERIFICAR(m.cena.contar<eng::Projetil>() == 0);
 }
 
@@ -671,8 +733,13 @@ static void teste_tiro_para_na_parede() {
     rodar(m, 60);  // fora do eixo da porta
     stub::teclas[KEY_D] = false;
     const float x = m.j->pos().x;
-    m.j->definirMira(col::Vec2{x, 30});     // atira para o Sul: parede em z = 8
-    stub::mouse[MOUSE_BUTTON_LEFT] = true;
+    eng::ConfigTiro t;
+    t.dano = 1.0f;
+    t.velocidade = 24.0f;
+    t.raio = 0.12f;
+    t.alcance = 40.0f;
+    t.mascaraImpacto = jogo::camada::PAREDE;
+    m.cena.criar<eng::Projetil>(col::Vec2{x, m.j->pos().y}, col::Vec2{0, 1}, t);  // rumo ao Sul
     float maxZ = -1e9f;
     int vistos = 0;
     for (int i = 0; i < 150; ++i) {
@@ -682,11 +749,9 @@ static void teste_tiro_para_na_parede() {
             ++vistos;
         });
     }
-    VERIFICAR(vistos > 50);
+    VERIFICAR(vistos > 10);
     VERIFICAR(maxZ < 8.0f);   // o centro do tiro nunca passa da face da parede
     VERIFICAR(maxZ > 7.0f);   // mas chega perto dela
-    stub::mouse[MOUSE_BUTTON_LEFT] = false;
-    rodar(m, 30);
     VERIFICAR(m.cena.contar<eng::Projetil>() == 0);
 }
 
@@ -1258,6 +1323,8 @@ int main() {
     teste_parry_botao_direito_e_acerto_recarrega();
     teste_dash();
     teste_dash_nao_atravessa_parede();
+    teste_catana();
+    teste_catana_nao_corta_pela_parede();
     teste_tiro_acerta_alvo();
     teste_tiro_para_na_parede();
     teste_dano();
