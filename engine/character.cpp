@@ -7,7 +7,7 @@
 namespace eng {
 
 namespace {
-constexpr float kForcaEmpurrao = 5.0f;   // velocidade inicial do empurrão ao levar dano
+constexpr float kForcaEmpurrao = 1.2f;   // recuo curto ao levar dano, sem afastar demais
 constexpr float kAtritoEmpurrao = 10.0f; // quão rápido o empurrão some
 constexpr float kDuracaoFlash = 0.1f;
 }  // namespace
