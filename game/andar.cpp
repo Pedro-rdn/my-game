@@ -9,9 +9,29 @@
 #include "game/inimigo.h"
 #include "game/jogador.h"
 
+#ifndef ASSETS_PATH
+#define ASSETS_PATH "assets/"
+#endif
+
 namespace jogo {
 
 namespace {
+
+eng::Bitmap carregarTexturaChao(unsigned semente) {
+    Image imagem = LoadImage(ASSETS_PATH "prisao_chao.png");
+    if (!imagem.data) return texturaChaoPrisao(semente);
+
+    ImageFormat(&imagem, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    eng::Bitmap bitmap(imagem.width, imagem.height);
+    const Color* pixels = static_cast<const Color*>(imagem.data);
+    for (int y = 0; y < imagem.height; ++y)
+        for (int x = 0; x < imagem.width; ++x) {
+            const Color p = pixels[static_cast<std::size_t>(y) * imagem.width + x];
+            bitmap.colocar(x, y, eng::Rgba{p.r, p.g, p.b, p.a});
+        }
+    UnloadImage(imagem);
+    return bitmap;
+}
 
 // ------------------------------------------------------------------------ modelos
 // Obstáculos de uma sala, em coordenadas locais (0, 0 = centro). Ficam longe das
@@ -77,7 +97,7 @@ Jogador* Andar::iniciar(eng::Cena& cena, int numero, unsigned semente) {
 
     // Tema prisão: texturas geradas por código, uma vez por andar e compartilhadas.
     texturaParede_ = eng::criarTexturaDeBitmap(texturaParedePrisao(mistura));
-    texturaChao_ = eng::criarTexturaDeBitmap(texturaChaoPrisao(mistura + 1));
+    texturaChao_ = eng::criarTexturaDeBitmap(carregarTexturaChao(mistura + 1));
     texturaPorta_ = eng::criarTexturaDeBitmap(texturaPortaPrisao(mistura + 2));
 
     salas_.assign(layout_.salas.size(), Sala{});
