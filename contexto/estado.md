@@ -17,6 +17,7 @@ da referência do usuário · heroína com atlas detalhado de 32x32 e animaçõe
 (paredes de tijolo, chão de ladrilho e portas de grade texturizados).
 Salas pendentes (piso, paredes, obstáculos e portas) e seus ícones no minimapa ficam ocultos até serem visitadas.
 O framework possui shader de iluminação ambiente e pontual; cada sala aberta ganha luz e a sala ativa recebe reforço.
+Portas de aço opacas ocultam salas inexploradas; paredes agora têm espessura reduzida.
 
 ## Limitações conhecidas
 - Visual real (raylib) nunca verificado pelo Claude; só lógica e o atlas ampliado (`docs/sprites.png`).

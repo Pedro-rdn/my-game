@@ -52,7 +52,7 @@ constexpr float CATANA_REFLETIR_MULT_VEL  = 1.3f;
 // profundidade); as paredes ficam em volta e são compartilhadas entre salas vizinhas.
 constexpr float SALA_LARGURA      = 22.0f;  // eixo X
 constexpr float SALA_PROFUNDIDADE = 16.0f;  // eixo Z
-constexpr float PAREDE_ESPESSURA  = 2.0f;
+constexpr float PAREDE_ESPESSURA  = 0.8f;
 constexpr float PAREDE_ALTURA     = 2.5f;
 constexpr float PORTA_LARGURA     = 4.0f;   // o vão da porta (cabe até o chefe)
 // Distância entre os centros de duas salas vizinhas

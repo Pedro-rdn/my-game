@@ -33,6 +33,8 @@
   visitadas recebem luz de teto e a sala em combate recebe reforço lateral.
 - **Salas não descobertas**: pisos, paredes, obstáculos e portas ficam invisíveis até o jogador
   entrar na sala; o piso das salas abertas mantém sua textura normal. O minimapa só revela salas visitadas.
+- **Portas e paredes**: portas são painéis metálicos sólidos; a folha fica opaca sem colisão se
+  esconder uma sala ainda desconhecida. A espessura das paredes caiu de 2,0 para 0,8 unidades.
 - **Sprites e animações dos personagens**: atlas do bandido tem oito orientações, arma sempre visível,
   passos, pose de dano e dois quadros de disparo. A heroína usa atlas 8x8 de 32 pixels por quadro,
   gerado por código, com detalhes tecnológicos, katana, caminhada, dois quadros de corte e dois de tiro.

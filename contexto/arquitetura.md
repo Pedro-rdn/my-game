@@ -47,6 +47,7 @@
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.
   Os elementos de cada sala são ocultados até sua descoberta; o piso normal só é desenhado nas salas abertas.
+  Portas sólidas também vedam visualmente salas não visitadas, e as paredes usam 0,8 unidades de espessura.
   Trechos da parede Sul ficam translúcidos quando a linha da câmera até um inimigo cruza a parede.
   Carrega o piso de `assets/prisao_chao_quadriculado.png`; paredes e portas continuam com texturas geradas
   por código. Os recursos são compartilhados pelo andar e liberados em `encerrar()`.

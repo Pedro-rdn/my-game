@@ -272,6 +272,19 @@ void Andar::atualizarVisibilidadeSalas() {
         for (eng::Entidade* e : s.elementosVisuais)
             if (e) e->definirVisivel(true);
     }
+
+    // Uma folha aberta continua opaca se o cômodo do outro lado ainda não foi visitado.
+    for (int i = 0; i < static_cast<int>(salas_.size()); ++i) {
+        for (int lado = 0; lado < eng::kLados; ++lado) {
+            eng::Porta* porta = salas_[static_cast<std::size_t>(i)].portas[lado];
+            const int j = layout_.vizinho(i, lado);
+            if (!porta || j < 0 || i > j) continue;
+            const bool ladoAConhecido = salas_[static_cast<std::size_t>(i)].estado != Estado::Pendente;
+            const bool ladoBConhecido = salas_[static_cast<std::size_t>(j)].estado != Estado::Pendente;
+            porta->definirVisivel(ladoAConhecido || ladoBConhecido);
+            porta->definirOcultarOutroLado(ladoAConhecido != ladoBConhecido);
+        }
+    }
 }
 
 void Andar::atualizarTransparenciaParedes() {

@@ -129,38 +129,31 @@ eng::Bitmap texturaPortaPrisao(unsigned semente) {
     Sorteio r(semente);
     eng::Bitmap b(kTamanhoTextura, kTamanhoTextura);
 
-    const eng::Rgba cela{15, 17, 21, 255};
-    const eng::Rgba ferro{96, 102, 114, 255};
-    const eng::Rgba ferrugem{112, 68, 44, 255};
+    const eng::Rgba aco{74, 86, 103, 255};
+    const eng::Rgba borda{36, 44, 57, 255};
+    const eng::Rgba sombra{48, 59, 74, 255};
+    const eng::Rgba brilho{145, 159, 177, 255};
 
-    for (int y = 0; y < b.altura; ++y)
-        for (int x = 0; x < b.largura; ++x)
-            b.colocar(x, y, tom(cela, r.inteiro(9) - 4));
-
-    // Barras verticais espaçadas de 8 em 8 (dá a volta sem emenda).
-    for (int x0 = 3; x0 < b.largura; x0 += 8) {
-        for (int y = 0; y < b.altura; ++y) {
-            b.colocar(x0, y, tom(ferro, 24));       // brilho
-            b.colocar(x0 + 1, y, ferro);            // corpo
-            b.colocar(x0 + 2, y, tom(ferro, -28));  // sombra
+    // Placa metálica sólida com moldura e relevos. As bordas combinam para o
+    // padrão repetir sem revelar o preto de fundo entre os pixels.
+    for (int y = 0; y < b.altura; ++y) {
+        for (int x = 0; x < b.largura; ++x) {
+            eng::Rgba c = tom(aco, r.inteiro(9) - 4);
+            if (y % 8 == 1) c = tom(c, 5);  // escovado horizontal do metal
+            if (x <= 1 || x >= 30 || y <= 1 || y >= 30) c = tom(borda, r.inteiro(5) - 2);
+            if (x == 3 || x == 28 || y == 3 || y == 28) c = tom(brilho, r.inteiro(5) - 2);
+            if (x == 4 || x == 27 || y == 4 || y == 27) c = sombra;
+            if (x == 5 || x == 26 || y == 5 || y == 26) c = tom(aco, 8);
+            b.colocar(x, y, c);
         }
     }
-    // Travessas horizontais por cima das barras.
-    for (int y0 : {5, 23}) {
-        for (int y = y0; y < y0 + 2; ++y)
-            for (int x = 0; x < b.largura; ++x)
-                b.colocar(x, y, tom(ferro, y == y0 ? 18 : -18));
-    }
-    // Rebites nos cruzamentos.
-    for (int x0 = 3; x0 < b.largura; x0 += 8)
-        for (int y0 : {5, 23}) b.colocar(x0 + 1, y0, tom(ferro, 45));
 
-    // Ferrugem em volta das barras.
-    for (int k = 0; k < 40; ++k) {
-        const int x = r.inteiro(b.largura), y = r.inteiro(b.altura);
-        const bool pertoDeBarra = (x % 8) <= 4 || (y >= 5 && y <= 7) || (y >= 23 && y <= 25);
-        if (pertoDeBarra) b.colocar(x, y, tom(ferrugem, r.inteiro(17) - 8));
-    }
+    // Rebites discretos, sem vãos ou partes transparentes.
+    for (int x : {3, 28})
+        for (int y : {3, 28}) {
+            b.colocar(x, y, brilho);
+            b.colocar(x + (x < 16 ? 1 : -1), y, sombra);
+        }
     return b;
 }
 
