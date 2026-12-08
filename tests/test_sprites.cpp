@@ -79,6 +79,18 @@ static void teste_direcoes() {
     VERIFICAR(a.vista() == Vista::Frente && !a.espelhar());
 }
 
+static void teste_direcoes_oito_vistas() {
+    std::printf("animador: seleciona as oito vistas do atlas\n");
+    const col::Vec2 direcoes[] = {
+        {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1},
+    };
+    for (int i = 0; i < 8; ++i) {
+        Animador a;
+        a.apontar(direcoes[i]);
+        VERIFICAR(a.frameOitoDirecoes() == i);
+    }
+}
+
 static void teste_parado() {
     std::printf("animador: parado, encostado e apontar\n");
     Animador a;
@@ -299,6 +311,30 @@ static void teste_atlas() {
     VERIFICAR(achou);
 }
 
+static void teste_atlas_heroina() {
+    std::printf("arte: atlas detalhado da heroina tem oito direcoes, katana e pistola\n");
+    const Bitmap atlas = gerarAtlasHeroina();
+    VERIFICAR(atlas.largura == 256 && atlas.altura == 256);
+    for (int direcao = 0; direcao < 8; ++direcao) {
+        for (int estado = 0; estado < 8; ++estado) {
+            int opacos = 0;
+            for (int y = 0; y < 32; ++y)
+                for (int x = 0; x < 32; ++x)
+                    if (atlas.pegar(estado * 32 + x, direcao * 32 + y).a != 0) ++opacos;
+            VERIFICAR(opacos > 100);
+        }
+    }
+    auto quadrosIguais = [&](int a, int b, int direcao) {
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x)
+                if (atlas.pegar(a * 32 + x, direcao * 32 + y) !=
+                    atlas.pegar(b * 32 + x, direcao * 32 + y)) return false;
+        return true;
+    };
+    VERIFICAR(!quadrosIguais(0, 1, 0) && !quadrosIguais(1, 2, 0));
+    VERIFICAR(!quadrosIguais(4, 5, 0) && !quadrosIguais(6, 7, 0));
+}
+
 static bool iguais(const Bitmap& a, const Bitmap& b) {
     return a.largura == b.largura && a.altura == b.altura && a.pixels == b.pixels;
 }
@@ -387,11 +423,13 @@ static void salvarPreview(const char* arquivo) {
 
 int main() {
     teste_direcoes();
+    teste_direcoes_oito_vistas();
     teste_parado();
     teste_ciclo_de_passos();
     teste_paleta_e_bitmap();
     teste_arte();
     teste_atlas();
+    teste_atlas_heroina();
     teste_texturas_prisao();
     if (const char* p = std::getenv("PREVIEW_PPM")) salvarPreview(p);
     std::printf("\n%d verificacoes, %d falhas\n", g_total, g_falhas);

@@ -83,9 +83,16 @@ void MeuJogo::desenharHud() const {
     DrawRectangle(12, 92, static_cast<int>(100 * dash), 4,
                   dash >= 1.0f ? Color{150, 230, 160, 255} : Color{80, 120, 90, 255});
 
+    // Katana: estamina restante, recarrega mais depressa quando acerta.
+    const float estaminaKatana = jogador_->estaminaKatana();
+    DrawRectangle(10, 102, 104, 8, Color{45, 35, 35, 220});
+    DrawRectangle(12, 104, static_cast<int>(100 * estaminaKatana), 4,
+                  estaminaKatana >= cfg::CATANA_CUSTO_ESTAMINA
+                      ? Color{230, 170, 90, 255} : Color{150, 90, 65, 255});
+
     DrawText(TextFormat("Andar %d   Salas %d/%d   Inimigos: %d", andar_.numero(), andar_.salasLimpas(),
                         andar_.totalSalas(), andar_.inimigosRestantes()),
-             10, 104, 20, RAYWHITE);
+             10, 116, 20, RAYWHITE);
 
     andar_.desenharMinimapa(GetScreenWidth() - 20, 20);
 

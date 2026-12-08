@@ -17,6 +17,8 @@ public:
 
     // Quanto da recarga da katana ja passou (0..1; 1 = pronta).
     float prontidaKatana() const;
+    // Estamina disponível para golpes da katana (0..1).
+    float estaminaKatana() const { return estaminaKatana_; }
     int   tirosRefletidos() const { return refletidos_; }
 
     // Dash: arranque rápido na direção em que anda (parado, na direção da mira).
@@ -50,6 +52,8 @@ private:
     col::Vec2 dashDir_;
 
     float     golpeRecarga_ = 0.0f;
+    float     estaminaKatana_ = 1.0f;
+    float     impulsoEstaminaKatana_ = 0.0f;
     float     golpeVisual_ = 0.0f;  // quanto falta do corte desenhado
     col::Vec2 golpeDir_;
 };

@@ -93,6 +93,8 @@ const char* TextFormat(const char* fmt, ...) {
 }
 
 Image GenImageColor(int w, int h, Color) { return Image{nullptr, w, h, 1, 1}; }
+Image LoadImage(const char*) { return Image{}; }
+void ImageFormat(Image*, int) {}
 void ImageDrawRectangle(Image*, int, int, int, int, Color) {}
 void ImageDrawPixel(Image*, int, int, Color) {}
 Texture2D LoadTextureFromImage(Image img) {
@@ -105,6 +107,8 @@ void SetTextureFilter(Texture2D, int) {}
 
 // ---- rlgl falso (ver tests/stub/rlgl.h) ----
 void rlSetTexture(unsigned int) {}
+void rlDisableDepthMask() {}
+void rlEnableDepthMask() {}
 void rlBegin(int) {}
 void rlEnd() {}
 void rlColor4ub(unsigned char, unsigned char, unsigned char, unsigned char) {}

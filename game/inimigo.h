@@ -12,6 +12,10 @@ struct ConfigInimigo {
     float tamanhoSprite  = 1.6f;
     Color cor            = RED;      // só vale se não houver arte (estilo) própria
     EstiloPersonagem estilo;         // arte: cores e acessório do sprite
+    bool spriteOitoDirecoes = false; // usa o atlas específico de oito vistas
+    int atlasQuadrosPorDirecao = 3;
+    int atlasQuadroDano = -1;
+    int atlasQuadroTiro = -1;
 
     float cadenciaTiro   = 1.6f;   // segundos entre tiros
     float danoTiro       = 1.0f;

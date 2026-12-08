@@ -1,5 +1,6 @@
 #include "engine/bloco.h"
 #include "engine/cena.h"
+#include "rlgl.h"
 
 namespace eng {
 
@@ -27,13 +28,18 @@ void Bloco::definirTextura(const Textura* textura, float unidadesPorRepeticao) {
 
 void Bloco::desenhar(const Camera3D& /*cam*/, float /*alpha*/) const {
     Vector3 centro{pos_.x, altura_ * 0.5f, pos_.y};
+    Color cor = cor_;
+    cor.a = static_cast<unsigned char>((static_cast<unsigned int>(cor.a) * opacidade_) / 255u);
+    if (transparente()) rlDisableDepthMask();
     if (textura_ && textura_->valida()) {
         desenharCaixaTexturizada(*textura_, centro, {largura_, altura_, profundidade_}, repeticao_,
-                                 cor_);
+                                 cor);
+        if (transparente()) rlEnableDepthMask();
         return;
     }
-    DrawCube(centro, largura_, altura_, profundidade_, cor_);
-    DrawCubeWires(centro, largura_, altura_, profundidade_, LIGHTGRAY);
+    DrawCube(centro, largura_, altura_, profundidade_, cor);
+    if (!transparente()) DrawCubeWires(centro, largura_, altura_, profundidade_, LIGHTGRAY);
+    if (transparente()) rlEnableDepthMask();
 }
 
 }  // namespace eng

@@ -31,6 +31,7 @@ public:
     bool  andando() const { return andando_; }
     int   quadro() const;                       // 0 parado, 1 e 2 passos
     int   frame() const { return static_cast<int>(vista_) * kQuadrosPorVista + quadro(); }
+    int   frameOitoDirecoes() const { return direcao8_; }
 
     static constexpr float kDistanciaPorPose = 0.45f;  // unidades andadas a cada troca de pé
     static constexpr float kTempoParaParar = 0.1f;     // parado por tanto tempo = pose de descanso
@@ -38,6 +39,7 @@ public:
 private:
     Vista vista_ = Vista::Frente;
     bool  espelhar_ = false;
+    int   direcao8_ = 0;
     bool  andando_ = false;
     float fase_ = 0.0f;       // poses percorridas
     float parado_ = kTempoParaParar;  // há quanto tempo está sem andar (começa descansando)

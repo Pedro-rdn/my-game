@@ -11,6 +11,11 @@ constexpr float kPreferencia = 1.2f;  // um eixo precisa vencer o outro por 20% 
 void Animador::apontar(col::Vec2 d) {
     const float ax = std::fabs(d.x), ay = std::fabs(d.y);
     if (ax < 1e-4f && ay < 1e-4f) return;
+    // Ordem do atlas 8-dir: frente, diagonais/lado esquerdos, costas,
+    // depois diagonais/lado direitos, no sentido anti-horário.
+    constexpr float kOitavoDeVolta = 0.7853981633974483f;
+    int setor = static_cast<int>(std::floor(std::atan2(d.x, d.y) / kOitavoDeVolta + 0.5f));
+    direcao8_ = (8 - setor) & 7;
     if (ax > ay * kPreferencia) {
         vista_ = Vista::Lado;
         espelhar_ = d.x < 0.0f;

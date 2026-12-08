@@ -103,6 +103,7 @@ if(COMPILAR_TESTES)
   add_executable(teste_jogo tests/test_jogo.cpp ${ENGINE_FONTES} ${JOGO_SEM_MAIN}
                  tests/stub/raylib_stub.cpp)
   target_include_directories(teste_jogo PRIVATE ${RAIZ}/tests/stub ${RAIZ})
+  target_compile_definitions(teste_jogo PRIVATE ASSETS_PATH="${RAIZ}/assets/")
   target_link_libraries(teste_jogo PRIVATE engine_colisao engine_gerador engine_sprites)
   ativar_avisos(teste_jogo)
   add_test(NAME jogo COMMAND teste_jogo)

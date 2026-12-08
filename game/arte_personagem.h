@@ -28,8 +28,12 @@ eng::Bitmap gerarAtlasPersonagem(const EstiloPersonagem& estilo);
 std::vector<std::string> desenhoQuadro(int vista, int quadro, Acessorio acessorio);
 
 EstiloPersonagem estiloJogador();
+EstiloPersonagem estiloHeroina();
 EstiloPersonagem estiloBandido();
 EstiloPersonagem estiloBrutamontes();
 EstiloPersonagem estiloChefe();
+
+// Atlas 8x8 da heroína em vista superior: oito direções e estados de caminhada, dano, katana e tiro.
+eng::Bitmap gerarAtlasHeroina();
 
 }  // namespace jogo

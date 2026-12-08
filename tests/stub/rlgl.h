@@ -13,6 +13,8 @@ extern int     nVerticesRlgl;
 }  // namespace stub
 
 void rlSetTexture(unsigned int id);
+void rlDisableDepthMask();
+void rlEnableDepthMask();
 void rlBegin(int mode);
 void rlEnd();
 void rlColor4ub(unsigned char r, unsigned char g, unsigned char b, unsigned char a);

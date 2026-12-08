@@ -6,7 +6,7 @@ nativo, em C++17 + raylib 5.5 + CMake. Repositório: `Pedro-rdn/my-game` (branch
 **O que o usuário (Pedro) pediu, em ordem:** base/esqueleto sem jogo pronto → sistema de colisão →
 `Character` com `Jogador` e `Inimigo` herdando → separar framework (`engine/`) do conteúdo (`game/`) →
 salas geradas proceduralmente → sprites minimalistas que mudam com a direção em que anda → parry
-(refletir tiros) → dash → **novo rumo do jogo**: anti-herói com catana e partes robóticas fugindo da
+(refletir tiros) → dash → **novo rumo do jogo**: heroína com katana e membros tecnológicos fugindo da
 cadeia, enfrentando bandidos e heróis, bullet hell, roguelike (visual 3D inclinado confirmado).
 Ele pede por incrementos; faça exatamente o pedido, sem inflar o escopo.
 

@@ -25,8 +25,8 @@ void Character::aoEntrar() {
 
     if (!cfg_.atlas.vazio()) {
         sprite_.textura = criarTexturaDeBitmap(cfg_.atlas);
-        sprite_.colunas = kQuadrosPorVista;
-        sprite_.linhas = kVistas;
+        sprite_.colunas = cfg_.atlasQuadrosPorDirecao;
+        sprite_.linhas = cfg_.atlasOitoDirecoes ? 8 : kVistas;
     } else {
         sprite_.textura = criarTexturaPlaceholder(cfg_.corSprite);
     }
@@ -66,8 +66,21 @@ void Character::receberDano(float dano, col::Vec2 direcao) {
     vida_ = std::max(0.0f, vida_ - dano);
     invulneravel_ = cfg_.tempoInvulneravel;
     flashDano_ = kDuracaoFlash;
+    danoAnimacao_ = 0.22f;
     empurrar(col::normalizado(direcao) * kForcaEmpurrao);
     if (morto()) aoMorrer();
+}
+
+void Character::animarAtaque(float duracao) {
+    if (duracao <= 0.0f) return;
+    ataqueAnimacao_ = duracao;
+    duracaoAtaqueAnimacao_ = duracao;
+}
+
+void Character::animarTiro(float duracao) {
+    if (duracao <= 0.0f) return;
+    tiroAnimacao_ = duracao;
+    duracaoTiroAnimacao_ = duracao;
 }
 
 void Character::curar(float quantidade) {
@@ -81,13 +94,32 @@ void Character::definirVida(float vida) { vida_ = std::max(0.0f, std::min(cfg_.v
 void Character::atualizar(float dt) {
     invulneravel_ = std::max(0.0f, invulneravel_ - dt);
     flashDano_ = std::max(0.0f, flashDano_ - dt);
+    danoAnimacao_ = std::max(0.0f, danoAnimacao_ - dt);
+    ataqueAnimacao_ = std::max(0.0f, ataqueAnimacao_ - dt);
+    tiroAnimacao_ = std::max(0.0f, tiroAnimacao_ - dt);
 
     // Anima pelo que andou no passo anterior (empurrão de dano não conta como andar).
     animador_.atualizar(andou_, dt, cfg_.velocidade * 0.2f);
     andou_ = col::Vec2{};
-    sprite_.espelhar = animador_.espelhar();
-    if (sprite_.colunas == kQuadrosPorVista && sprite_.linhas == kVistas)
-        sprite_.frame = animador_.frame();
+    sprite_.espelhar = cfg_.atlasOitoDirecoes ? false : animador_.espelhar();
+    if (!cfg_.atlas.vazio()) {
+        int estado = animador_.andando() ? animador_.quadro() : 0;
+        if (danoAnimacao_ > 0.0f && cfg_.atlasQuadroDano >= 0 &&
+            cfg_.atlasQuadroDano < cfg_.atlasQuadrosPorDirecao) {
+            estado = cfg_.atlasQuadroDano;
+        } else if (ataqueAnimacao_ > 0.0f && cfg_.atlasQuadroAtaque >= 0 &&
+                   cfg_.atlasQuadroAtaque + 1 < cfg_.atlasQuadrosPorDirecao) {
+            estado = cfg_.atlasQuadroAtaque +
+                     (ataqueAnimacao_ <= duracaoAtaqueAnimacao_ * 0.5f ? 1 : 0);
+        } else if (tiroAnimacao_ > 0.0f && cfg_.atlasQuadroTiro >= 0 &&
+                   cfg_.atlasQuadroTiro + 1 < cfg_.atlasQuadrosPorDirecao) {
+            estado = cfg_.atlasQuadroTiro +
+                     (tiroAnimacao_ <= duracaoTiroAnimacao_ * 0.5f ? 1 : 0);
+        }
+        const int direcao = cfg_.atlasOitoDirecoes
+            ? animador_.frameOitoDirecoes() : static_cast<int>(animador_.vista());
+        sprite_.frame = direcao * cfg_.atlasQuadrosPorDirecao + estado;
+    }
 
     if (impulso_.x != 0.0f || impulso_.y != 0.0f) {
         deslocar(impulso_ * dt);

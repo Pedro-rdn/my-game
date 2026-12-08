@@ -25,7 +25,8 @@
   `criar<T>`, `contar<T>`, `primeiro<T>`, `paraCada<T>`, `aleatorio()/sorteio()`).
 - `Character : Entidade`: vida, dano com invulnerabilidade e empurrão, movimento com deslize, sprite com
   sombra, barra de vida, `atirar`. Anima pelo deslocamento **real** (`andou_`, acumulado só em `andar()`;
-  empurrão de dano não anima). `Config::atlas` (Bitmap 3x3) liga a arte; sem atlas usa o boneco placeholder.
+  empurrão de dano não muda a direção). `Config::atlas` aceita três vistas ou oito direções, com quadros
+  opcionais de dano, ataque e disparo.
 - `Projetil` (varredura, não atravessa parede; `refletir()` devolve o tiro uma vez), `Bloco`, `Porta`
   (fecha/abre criando/removendo o corpo), `Camera3DInclinada`, `Billboard` (+ `Textura` RAII move-only e
   `desenharCaixaTexturizada`: cubo com a textura repetida, não esticada), `aplicacao` (`eng::Jogo`,
@@ -36,8 +37,12 @@
 - `Jogador : Character`: WASD, mira com mouse, arma (tiro, botão esquerdo), catana (golpe em
   arco que também reflete tiros próximos, botão direito) e dash (SHIFT).
 - `Inimigo : Character`: IA com linha de visão; `ConfigInimigo` (dados) + `bandido()/brutamontes()/chefe()`.
+  Bandido carrega `assets/bandido_armado.png`: oito orientações, arma visível, dois passos, reação ao dano
+  e dois quadros de disparo. A heroína usa atlas 8x8 de quadros 32x32 gerado por código, com membros
+  tecnológicos, katana, pistola, caminhada, ataque e disparo.
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.
+  Trechos da parede Sul ficam translúcidos quando a linha da câmera até um inimigo cruza a parede.
   Gera as texturas do tema uma vez por andar (compartilhadas) e as libera em `encerrar()`.
 - `MeuJogo : eng::Jogo`: andares, `E` desce, `R` reinicia, `F1` debug, HUD.
 - Números de balanceamento: `game/config_jogo.h` (incl. `CATANA_*`, `PARRY_*` e `DASH_*`).

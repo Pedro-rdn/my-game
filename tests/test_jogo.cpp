@@ -302,18 +302,29 @@ static void teste_jogador_andar() {
 }
 
 // Linha do atlas (0 frente, 1 costas, 2 lado) do sprite que está sendo mostrado.
-static int vistaDoSprite(const eng::Character& c) { return c.sprite().frame / eng::kQuadrosPorVista; }
-static int quadroDoSprite(const eng::Character& c) { return c.sprite().frame % eng::kQuadrosPorVista; }
+static int vistaDoSprite(const eng::Character& c) {
+    const int direcao = c.sprite().frame / c.config().atlasQuadrosPorDirecao;
+    if (!c.config().atlasOitoDirecoes) return direcao;
+    if (direcao == 0 || direcao == 1 || direcao == 7) return 0;
+    if (direcao == 2 || direcao == 6) return 2;
+    return 1;
+}
+static int direcaoOitoDoSprite(const eng::Character& c) {
+    return c.sprite().frame / c.config().atlasQuadrosPorDirecao;
+}
+static int quadroDoSprite(const eng::Character& c) {
+    return c.sprite().frame % c.config().atlasQuadrosPorDirecao;
+}
 
 static void teste_sprite_muda_com_a_direcao() {
     std::printf("sprites: o jogador vira para a direcao em que anda\n");
     comecar();
     Mundo m;
-    VERIFICAR(m.j->sprite().colunas == 3 && m.j->sprite().linhas == 3);  // usa o atlas
+    VERIFICAR(m.j->sprite().colunas == 8 && m.j->sprite().linhas == 8);  // oito ângulos
     VERIFICAR(vistaDoSprite(*m.j) == 0 && quadroDoSprite(*m.j) == 0);   // nasce de frente, parado
 
-    struct Caso { int tecla; int vista; bool espelhado; };
-    const Caso casos[] = {{KEY_S, 0, false}, {KEY_W, 1, false}, {KEY_D, 2, false}, {KEY_A, 2, true}};
+    struct Caso { int tecla; int vista; int direcao; };
+    const Caso casos[] = {{KEY_S, 0, 0}, {KEY_W, 1, 4}, {KEY_D, 2, 6}, {KEY_A, 2, 2}};
     for (const Caso& c : casos) {
         limparEntrada();
         stub::teclas[c.tecla] = true;
@@ -323,13 +334,13 @@ static void teste_sprite_muda_com_a_direcao() {
             quadros.insert(quadroDoSprite(*m.j));
         }
         VERIFICAR(vistaDoSprite(*m.j) == c.vista);
-        VERIFICAR(m.j->sprite().espelhar == c.espelhado);
+        VERIFICAR(direcaoOitoDoSprite(*m.j) == c.direcao && !m.j->sprite().espelhar);
         VERIFICAR(quadros.size() == 3);  // andando, passa pelos tres quadros
         // solta a tecla: para de pe, mesma direcao
         limparEntrada();
         rodar(m, 15);
         VERIFICAR(quadroDoSprite(*m.j) == 0);
-        VERIFICAR(vistaDoSprite(*m.j) == c.vista && m.j->sprite().espelhar == c.espelhado);
+        VERIFICAR(vistaDoSprite(*m.j) == c.vista && direcaoOitoDoSprite(*m.j) == c.direcao);
         // volta ao centro da sala para a proxima direcao
         m.j->teletransportar(col::Vec2{0, 0});
         rodar(m, 2);
@@ -343,7 +354,7 @@ static void teste_sprite_ignora_a_mira() {
     m.j->definirMira(col::Vec2{-20, 0});  // mira para a esquerda...
     stub::teclas[KEY_D] = true;           // ...e anda para a direita
     rodar(m, 20);
-    VERIFICAR(vistaDoSprite(*m.j) == 2 && !m.j->sprite().espelhar);
+    VERIFICAR(direcaoOitoDoSprite(*m.j) == 6 && !m.j->sprite().espelhar);
     limparEntrada();
 }
 
@@ -378,17 +389,40 @@ static void teste_sprite_dos_inimigos() {
     m.j->teletransportar(col::Vec2{0, 0});
     // longe, a esquerda: anda para a direita; perto, a esquerda: recua para a esquerda
     auto* longe = m.cena.criar<jogo::Inimigo>(col::Vec2{-9, 0}, jogo::bandido());
-    auto* perto_ = m.cena.criar<jogo::Inimigo>(col::Vec2{-3.5f, 0.5f}, jogo::bandido());
+    auto* perto_ = m.cena.criar<jogo::Inimigo>(col::Vec2{-3.5f, 0.0f}, jogo::bandido());
     auto* direita = m.cena.criar<jogo::Inimigo>(col::Vec2{9, -3}, jogo::bandido());
     VERIFICAR(longe && perto_ && direita);
     rodar(m, 12);
-    VERIFICAR(longe->sprite().colunas == 3 && longe->sprite().linhas == 3);
-    VERIFICAR(vistaDoSprite(*longe) == 2 && !longe->sprite().espelhar);
+    VERIFICAR(longe->sprite().colunas == 6 && longe->sprite().linhas == 8);
+    VERIFICAR(longe->sprite().frame / 6 == 6 && !longe->sprite().espelhar);
     VERIFICAR(longe->animador().andando());
-    VERIFICAR(vistaDoSprite(*direita) == 2 && direita->sprite().espelhar);
+    VERIFICAR(direita->sprite().frame / 6 == 2 && !direita->sprite().espelhar);
     // o que recua (afasta-se do jogador, que esta a direita dele) olha para a esquerda
     VERIFICAR(perto_->animador().andando());
-    VERIFICAR(vistaDoSprite(*perto_) == 2 && perto_->sprite().espelhar);
+    VERIFICAR(perto_->sprite().frame / 6 == 2 && !perto_->sprite().espelhar);
+}
+
+static void teste_animacoes_heroina_e_bandido() {
+    std::printf("sprites: caminhada, ataque da heroina e pancada no bandido\n");
+    comecar();
+    Mundo m;
+    m.j->definirMira(col::Vec2{8, 0});
+    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
+    rodar(m, 1);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;
+    rodar(m, 1);
+    VERIFICAR(m.j->sprite().frame % 8 == 4);  // preparação do corte
+    rodar(m, 8);
+    VERIFICAR(m.j->sprite().frame % 8 == 5);  // lâmina em movimento
+
+    auto* bandido = m.cena.criar<jogo::Inimigo>(col::Vec2{-8, 0}, jogo::bandido());
+    rodar(m, 12);
+    VERIFICAR(bandido->animador().andando());
+    bandido->receberDano(1.0f, col::Vec2{1, 0});
+    rodar(m, 1);
+    VERIFICAR(bandido->sprite().frame % 6 == 3);  // pose de impacto
+    rodar(m, 20);
+    VERIFICAR(bandido->sprite().frame % 6 != 3);  // volta à caminhada
 }
 
 // Tiro inimigo (acerta o jogador e as paredes) saindo de `de`, indo para `para`.
@@ -424,6 +458,7 @@ static void teste_katana_reflete_tiro_proximo() {
     apertarGolpe();
     rodar(m, 1);
     VERIFICAR(m.j->tirosRefletidos() == 1);
+    VERIFICAR(m.j->estaminaKatana() > 0.65f);  // refletir a bala recarrega a estamina
     float refletidoDano = 0.0f;
     m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) {
         VERIFICAR(p.refletido());
@@ -452,6 +487,20 @@ static void teste_katana_tiro_longe_nao_reflete() {
     VERIFICAR(m.j->vida() < vida);
 }
 
+static void teste_katana_acerto_recarrega_estamina() {
+    std::printf("katana: acertar inimigo devolve estamina\n");
+    comecar();
+    Mundo m;
+    m.j->teletransportar(col::Vec2{0, 0});
+    auto* alvo = m.cena.criar<Alvo>(col::Vec2{-1.5f, 0}, 10.0f);
+    m.j->definirMira(col::Vec2{-1.5f, 0});
+    rodar(m, 2);
+    apertarGolpe();
+    rodar(m, 1);
+    VERIFICAR(perto(alvo->vida(), 7.0f));
+    VERIFICAR(m.j->estaminaKatana() > 0.65f);  // consome 0,34 e recupera 0,48 no acerto
+}
+
 static void teste_katana_tiro_proprio_nao_reflete() {
     std::printf("katana: nao reflete tiro proprio nem o mesmo tiro duas vezes; morto nao corta\n");
     comecar();
@@ -467,6 +516,7 @@ static void teste_katana_tiro_proprio_nao_reflete() {
     rodar(m, 1);
     apertarGolpe();
     rodar(m, 3);
+    stub::mouse[MOUSE_BUTTON_RIGHT] = false;  // para de gastar estamina enquanto o teste espera
     VERIFICAR(m.j->tirosRefletidos() == 0 && !meu->refletido());
 
     // o mesmo tiro inimigo so e refletido uma vez
@@ -518,10 +568,13 @@ static void teste_arma_do_jogador() {
     m.cena.criar<Alvo>(col::Vec2{0, -6}, 3.0f);
     stub::mouse[MOUSE_BUTTON_LEFT] = true;
     int maxProj = 0;
+    bool animouTiro = false;
     for (int i = 0; i < 120 && m.cena.contar<Alvo>() > 0; ++i) {
         rodar(m, 1);
         maxProj = std::max(maxProj, m.cena.contar<eng::Projetil>());
+        animouTiro = animouTiro || m.j->sprite().frame % 8 >= 6;
     }
+    VERIFICAR(animouTiro);  // a pistola aparece junto com o clarão do disparo
     stub::mouse[MOUSE_BUTTON_LEFT] = false;
     VERIFICAR(maxProj > 0);
     VERIFICAR(m.cena.contar<Alvo>() == 0);  // 3 de vida, 1 de dano por tiro
@@ -728,11 +781,14 @@ static void teste_inimigo_ataca() {
     auto* e = m.cena.criar<jogo::Inimigo>(col::Vec2{8, 3}, jogo::bandido());
     float v0 = m.j->vida();
     int maxProj = 0;
+    bool animouTiro = false;
     for (int i = 0; i < 600; ++i) {
         rodar(m, 1);
         maxProj = std::max(maxProj, m.cena.contar<eng::Projetil>());
+        animouTiro = animouTiro || e->sprite().frame % 6 >= 4;
     }
     VERIFICAR(maxProj > 0);
+    VERIFICAR(animouTiro);  // mira o revólver e mostra o clarão
     VERIFICAR(m.j->vida() < v0);
     float d = col::comprimento(e->pos() - m.j->pos());
     VERIFICAR(d > 3.5f && d < 9.0f);
@@ -1361,8 +1417,10 @@ int main() {
     teste_sprite_ignora_a_mira();
     teste_sprite_parado_na_parede();
     teste_sprite_dos_inimigos();
+    teste_animacoes_heroina_e_bandido();
     teste_katana_reflete_tiro_proximo();
     teste_katana_tiro_longe_nao_reflete();
+    teste_katana_acerto_recarrega_estamina();
     teste_katana_tiro_proprio_nao_reflete();
     teste_katana_sem_mira_nao_golpea();
     teste_dash();

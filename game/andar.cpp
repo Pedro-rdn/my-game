@@ -148,6 +148,7 @@ void Andar::construirParedes(int i) {
             eng::Bloco* b = cena_->criar<eng::Bloco>(p.centro, p.largura, p.profundidade,
                                                     cfg::PAREDE_ALTURA, WHITE, camada::PAREDE);
             b->definirTextura(&texturaParede_, 2.0f);
+            if (lado == eng::Sul) salas_[static_cast<std::size_t>(i)].paredesSul.push_back(b);
         }
     }
 }
@@ -218,7 +219,9 @@ int Andar::inimigosRestantes() const { return cena_ ? cena_->contar<Inimigo>() :
 
 // ------------------------------------------------------------------------ combate
 void Andar::atualizar() {
-    if (!cena_ || !jogador_ || jogador_->morto()) return;
+    if (!cena_ || !jogador_) return;
+    atualizarTransparenciaParedes();
+    if (jogador_->morto()) return;
 
     if (ativa_ >= 0) {
         if (inimigosRestantes() == 0) limpar(ativa_);
@@ -226,6 +229,32 @@ void Andar::atualizar() {
     }
     const int i = salaEm(jogador_->pos(), cfg::MARGEM_ATIVACAO);
     if (i >= 0 && salas_[static_cast<std::size_t>(i)].estado == Estado::Pendente) ativar(i);
+}
+
+void Andar::atualizarTransparenciaParedes() {
+    for (Sala& s : salas_)
+        for (eng::Bloco* parede : s.paredesSul)
+            parede->definirOpacidade(255);
+
+    if (!jogador_ || ativa_ < 0) return;
+    const Sala& sala = salas_[static_cast<std::size_t>(ativa_)];
+    const col::Vec2 jogador = jogador_->pos();
+    const float cameraX = jogador.x;
+    const float cameraZ = jogador.y + 10.0f;  // recuo padrão da Camera3DInclinada
+
+    cena_->paraCada<Inimigo>([&](Inimigo& inimigo) {
+        const col::Vec2 alvo = inimigo.pos();
+        for (eng::Bloco* parede : sala.paredesSul) {
+            const float paredeZ = parede->pos().y;
+            const float denominador = alvo.y - cameraZ;
+            if (std::fabs(denominador) < 1e-4f) continue;
+            const float t = (paredeZ - cameraZ) / denominador;
+            if (t <= 0.0f || t >= 1.0f) continue;  // parede entre câmera e inimigo
+            const float xNaParede = cameraX + (alvo.x - cameraX) * t;
+            if (std::fabs(xNaParede - parede->pos().x) <= parede->largura() * 0.5f)
+                parede->definirOpacidade(90);
+        }
+    });
 }
 
 void Andar::ativar(int i) {

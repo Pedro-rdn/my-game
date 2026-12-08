@@ -15,14 +15,24 @@
   começo (input; parado usa a mira) para não "cambalear" se o jogador soltar a tecla. Usa o mesmo
   `andar()` do Character, então colisão/deslize continuam valendo. Sem invulnerabilidade: é
   mobilidade, não defesa (a katana cobre a defesa próxima).
-- **Novo rumo do jogo** (pedido do usuário, em construção): anti-herói com catana e partes
-  robóticas fugindo da cadeia; enfrenta bandidos E heróis; bullet hell; roguelike. Visual
+- **Novo rumo do jogo** (pedido do usuário, em construção): heroína com katana e membros
+  tecnológicos fugindo da cadeia; enfrenta bandidos E heróis; bullet hell; roguelike. Visual
   **confirmado: 3D inclinado com sprites 2D** (estilo Gungeon) em vez de 2D puro.
 - **Catana E arma de fogo** (o usuário pediu os dois): esquerdo atira, direito corta com a katana,
   SHIFT dá dash. Convenção de shooter (ataque no esquerdo, melee no direito).
   O golpe usa `consultarCirculo` + filtro de ângulo + raycast contra parede (não corta através
   de muro) e reflete tiros inimigos próximos (`CATANA_REFLETIR_*` em `config_jogo.h`); cada tiro
   só é refletido uma vez. Não há mais defesa separada (parry removido).
+- **Estamina da katana**: cada golpe custa 0,34 da barra; regenera lentamente sem acertos e ganha
+  0,48 imediatamente, mais regeneração acelerada por 0,5 s, ao acertar inimigo ou refletir bala.
+  A barra aparece no HUD abaixo da recarga do dash.
+- **Parede Sul translúcida**: durante combate, a linha da câmera até um inimigo determina quais
+  trechos da parede inferior ficam translúcidos; a colisão permanece sólida.
+- **Sprites e animações dos personagens**: atlas do bandido tem oito orientações, arma sempre visível,
+  passos, pose de dano e dois quadros de disparo. A heroína usa atlas 8x8 de 32 pixels por quadro,
+  gerado por código, com detalhes tecnológicos, katana, caminhada, dois quadros de corte e dois de tiro.
+  A heroína foi refeita em vista superior, com membros mecânicos e katana legíveis de cima; o atlas
+  dos bandidos permanece inalterado. A orientação visual acompanha o deslocamento real do personagem.
 - **Tema prisão**: texturas 32x32 geradas por código (sem arquivos), uma vez por andar e
   compartilhadas por todos os blocos/portas (evita uma textura na GPU por entidade). O desenho usa
   rlgl para repetir a textura por unidade do mundo em vez de esticar. As faces são emitidas em

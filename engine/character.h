@@ -20,9 +20,13 @@ public:
         float tempoInvulneravel = 0.0f;    // segundos sem levar dano depois de ser ferido
         float tamanhoSprite     = 1.6f;
         Color corSprite         = SKYBLUE; // cor do boneco placeholder (se não houver atlas)
-        // Atlas de 3 colunas x 3 linhas (veja engine/animador.h): o sprite muda conforme a
-        // direção em que anda. Vazio = boneco placeholder parado.
+        // Atlas com vistas e estados (veja engine/animador.h). Vazio = boneco placeholder parado.
         Bitmap atlas;
+        bool atlasOitoDirecoes = false;
+        int atlasQuadrosPorDirecao = 3;
+        int atlasQuadroDano = -1;
+        int atlasQuadroAtaque = -1;
+        int atlasQuadroTiro = -1;
         col::Mascara camada     = col::camada::NENHUMA;  // o que ele é
         col::Mascara mascara    = col::camada::NENHUMA;  // com o que esbarra ao andar
         bool notificar          = false;   // recebe aoColidir()
@@ -32,6 +36,8 @@ public:
     Character(const Config& cfg, col::Vec2 pos);
 
     void receberDano(float dano, col::Vec2 direcao) override;
+    void animarAtaque(float duracao);
+    void animarTiro(float duracao);
     void curar(float quantidade);
     // Define a vida diretamente (limitada a 0..máximo). Não dispara aoMorrer(); serve para
     // levar a vida de um andar para o outro.
@@ -77,6 +83,11 @@ private:
     float     vida_;
     float     invulneravel_ = 0.0f;
     float     flashDano_    = 0.0f;
+    float     danoAnimacao_ = 0.0f;
+    float     ataqueAnimacao_ = 0.0f;
+    float     duracaoAtaqueAnimacao_ = 0.0f;
+    float     tiroAnimacao_ = 0.0f;
+    float     duracaoTiroAnimacao_ = 0.0f;
     col::Vec2 impulso_;
     col::Vec2 andou_;   // quanto andou (de verdade) desde o último atualizar()
 };

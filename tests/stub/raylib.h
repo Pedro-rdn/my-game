@@ -11,6 +11,7 @@ struct Rectangle { float x, y, width, height; };
 struct Image { void* data; int width, height, mipmaps, format; };
 struct Texture { unsigned int id; int width, height, mipmaps, format; };
 typedef Texture Texture2D;
+constexpr int PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 = 7;
 struct Camera3D { Vector3 position, target, up; float fovy; int projection; };
 struct Ray { Vector3 position, direction; };
 
@@ -71,6 +72,8 @@ void DrawText(const char*, int, int, int, Color);
 int MeasureText(const char*, int);
 const char* TextFormat(const char*, ...);
 Image GenImageColor(int, int, Color);
+Image LoadImage(const char*);
+void ImageFormat(Image*, int);
 void ImageDrawRectangle(Image*, int, int, int, int, Color);
 void ImageDrawPixel(Image*, int, int, Color);
 Texture2D LoadTextureFromImage(Image);

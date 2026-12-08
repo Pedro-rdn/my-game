@@ -6,11 +6,63 @@
 
 #include <algorithm>
 
+#ifndef ASSETS_PATH
+#define ASSETS_PATH "assets/"
+#endif
+
 namespace jogo {
+
+namespace {
+
+eng::Bitmap criarAtlasBandidoFallback() {
+    const eng::Bitmap base = gerarAtlasPersonagem(estiloBandido());
+    const int vistas[8] = {0, 0, 2, 1, 1, 1, 2, 0};
+    eng::Bitmap atlas(6 * kTamanhoQuadro, 8 * kTamanhoQuadro);
+    for (int direcao = 0; direcao < 8; ++direcao)
+        for (int estado = 0; estado < 6; ++estado) {
+            const int passo = estado < 3 ? estado : 0;
+            const int origemX = passo * kTamanhoQuadro;
+            const int origemY = vistas[direcao] * kTamanhoQuadro;
+            for (int y = 0; y < kTamanhoQuadro; ++y)
+                for (int x = 0; x < kTamanhoQuadro; ++x)
+                    atlas.colocar(estado * kTamanhoQuadro + x, direcao * kTamanhoQuadro + y,
+                                  base.pegar(origemX + x, origemY + y));
+        }
+    return atlas;
+}
+
+eng::Bitmap carregarAtlasBandido() {
+    Image imagem = LoadImage(ASSETS_PATH "bandido_armado.png");
+    if (!imagem.data || imagem.width != 384 || imagem.height != 512) {
+        if (imagem.data) UnloadImage(imagem);
+        return criarAtlasBandidoFallback();
+    }
+    ImageFormat(&imagem, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    eng::Bitmap atlas(imagem.width, imagem.height);
+    const Color* pixels = static_cast<const Color*>(imagem.data);
+    for (int y = 0; y < imagem.height; ++y)
+        for (int x = 0; x < imagem.width; ++x) {
+            const Color p = pixels[static_cast<std::size_t>(y) * imagem.width + x];
+            atlas.colocar(x, y, eng::Rgba{p.r, p.g, p.b, p.a});
+        }
+    UnloadImage(imagem);
+    return atlas;
+}
+
+const eng::Bitmap& atlasBandido() {
+    static const eng::Bitmap atlas = carregarAtlasBandido();
+    return atlas;
+}
+
+}  // namespace
 
 ConfigInimigo bandido() {
     ConfigInimigo c;
     c.estilo = estiloBandido();
+    c.spriteOitoDirecoes = true;
+    c.atlasQuadrosPorDirecao = 6;  // parado, dois passos, dano e dois quadros do tiro
+    c.atlasQuadroDano = 3;
+    c.atlasQuadroTiro = 4;
     return c;
 }
 
@@ -56,7 +108,11 @@ eng::Character::Config Inimigo::criarConfig(const ConfigInimigo& c) {
     cfgChar.velocidade = c.velocidade;
     cfgChar.tamanhoSprite = c.tamanhoSprite;
     cfgChar.corSprite = c.cor;
-    cfgChar.atlas = gerarAtlasPersonagem(c.estilo);
+    cfgChar.atlas = c.spriteOitoDirecoes ? atlasBandido() : gerarAtlasPersonagem(c.estilo);
+    cfgChar.atlasOitoDirecoes = c.spriteOitoDirecoes;
+    cfgChar.atlasQuadrosPorDirecao = c.atlasQuadrosPorDirecao;
+    cfgChar.atlasQuadroDano = c.atlasQuadroDano;
+    cfgChar.atlasQuadroTiro = c.atlasQuadroTiro;
     cfgChar.camada = camada::INIMIGO;
     // esbarra em paredes, no jogador e nos outros inimigos (então não se sobrepõem)
     cfgChar.mascara = camada::PAREDE | camada::JOGADOR | camada::INIMIGO;
@@ -118,6 +174,7 @@ void Inimigo::atualizar(float dt) {
     recarga_ = std::max(0.0f, recarga_ - dt);
     if (enxerga && dist <= ia_.alcanceTiro && recarga_ <= 0.0f) {
         float erro = cena()->sorteio(-1.0f, 1.0f) * ia_.espalhamento;
+        animarTiro(0.16f);
         atirar(col::girar(dir, erro), tiro_);
         recarga_ = ia_.cadenciaTiro * cena()->sorteio(0.8f, 1.2f);
     }

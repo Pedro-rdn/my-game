@@ -14,6 +14,9 @@ public:
     // Textura opcional, repetida nas faces. `textura` precisa viver mais que o bloco
     // (quem cria o bloco cuida disso). Sem textura, desenha o cubo na cor `cor`.
     void definirTextura(const Textura* textura, float unidadesPorRepeticao = 2.0f);
+    void definirOpacidade(unsigned char opacidade) { opacidade_ = opacidade; }
+    bool transparente() const override { return opacidade_ < 255; }
+    float largura() const { return largura_; }
 
     void desenhar(const Camera3D& cam, float alpha) const override;
 
@@ -26,6 +29,7 @@ private:
     col::Mascara  camada_;
     const Textura* textura_ = nullptr;
     float         repeticao_ = 2.0f;
+    unsigned char opacidade_ = 255;
 };
 
 }  // namespace eng
