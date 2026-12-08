@@ -190,159 +190,158 @@ EstiloPersonagem estiloChefe() {
 eng::Bitmap gerarAtlasHeroina() {
     constexpr int quadro = 32;
     eng::Bitmap atlas(quadro * 8, quadro * 8);
-    const eng::Rgba sombra{9, 14, 25, 150};
-    const eng::Rgba contorno{20, 23, 35, 255};
-    const eng::Rgba cabelo{43, 31, 63, 255};
-    const eng::Rgba cabeloLuz{132, 92, 164, 255};
-    const eng::Rgba pele{226, 162, 128, 255};
-    const eng::Rgba roupa{37, 74, 91, 255};
-    const eng::Rgba roupaLuz{77, 144, 159, 255};
-    const eng::Rgba roupaEscura{25, 47, 67, 255};
-    const eng::Rgba metalEscuro{36, 52, 70, 255};
-    const eng::Rgba metal{131, 174, 193, 255};
-    const eng::Rgba metalLuz{214, 230, 233, 255};
-    const eng::Rgba neon{45, 234, 213, 255};
-    const eng::Rgba ouro{233, 174, 83, 255};
-    const eng::Rgba cabo{48, 34, 50, 255};
-    const eng::Rgba fio{217, 232, 237, 255};
-    const eng::Rgba brilhoFio{115, 228, 255, 255};
+    const eng::Rgba contorno{20, 23, 35, 255}, cabelo{43, 31, 63, 255};
+    const eng::Rgba cabeloLuz{132, 92, 164, 255}, pele{226, 162, 128, 255};
+    const eng::Rgba roupa{37, 74, 91, 255}, roupaLuz{77, 144, 159, 255};
+    const eng::Rgba roupaEscura{25, 47, 67, 255}, metalEscuro{36, 52, 70, 255};
+    const eng::Rgba metal{131, 174, 193, 255}, metalLuz{214, 230, 233, 255};
+    const eng::Rgba neon{45, 234, 213, 255}, ouro{233, 174, 83, 255};
+    const eng::Rgba cabo{48, 34, 50, 255}, fio{217, 232, 237, 255};
+    const eng::Rgba sombra{9, 14, 25, 130};
+
+    auto ponto = [](eng::Bitmap& b, int x, int y, eng::Rgba cor) { b.colocar(x, y, cor); };
+    auto retangulo = [&](eng::Bitmap& b, int x, int y, int w, int h, eng::Rgba cor) {
+        for (int py = y; py < y + h; ++py)
+            for (int px = x; px < x + w; ++px) ponto(b, px, py, cor);
+    };
+    auto oval = [&](eng::Bitmap& b, int cx, int cy, int rx, int ry, eng::Rgba cor) {
+        for (int y = -ry; y <= ry; ++y) {
+            const float f = 1.0f - static_cast<float>(y * y) / (ry * ry);
+            if (f < 0.0f) continue;
+            const int half = static_cast<int>(rx * std::sqrt(f));
+            for (int x = -half; x <= half; ++x) ponto(b, cx + x, cy + y, cor);
+        }
+    };
+    auto linha = [&](eng::Bitmap& b, int x0, int y0, int x1, int y1, eng::Rgba cor) {
+        const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+        for (int i = 0; i <= steps; ++i) {
+            const float t = steps ? static_cast<float>(i) / steps : 0.0f;
+            ponto(b, static_cast<int>(std::round(x0 + (x1 - x0) * t)),
+                  static_cast<int>(std::round(y0 + (y1 - y0) * t)), cor);
+        }
+    };
 
     for (int direcao = 0; direcao < 8; ++direcao) {
+        const int vista = (direcao == 2 || direcao == 6) ? 2
+                        : (direcao >= 3 && direcao <= 5) ? 1 : 0;
+        const bool espelhar = direcao == 2 || direcao == 5 || direcao == 7;
         for (int estado = 0; estado < 8; ++estado) {
             eng::Bitmap pose(quadro, quadro);
-            auto pixel = [&](int x, int y, eng::Rgba cor) {
-                pose.colocar(x, y, cor);
-            };
-            auto retangulo = [&](int x, int y, int largura, int altura, eng::Rgba cor) {
-                for (int py = y; py < y + altura; ++py)
-                    for (int px = x; px < x + largura; ++px) pixel(px, py, cor);
-            };
-            auto oval = [&](int cx, int cy, int rx, int ry, eng::Rgba cor) {
-                for (int y = -ry; y <= ry; ++y) {
-                    const float f = 1.0f - static_cast<float>(y * y) / (ry * ry);
-                    if (f < 0.0f) continue;
-                    const int meiaLargura = static_cast<int>(rx * std::sqrt(f));
-                    for (int x = -meiaLargura; x <= meiaLargura; ++x)
-                        pixel(cx + x, cy + y, cor);
+            const int passoA = estado == 1 ? -2 : estado == 2 ? 2 : 0;
+            oval(pose, 16, 30, 8, 2, sombra);
+
+            if (vista == 2) {
+                // Perfil: nariz, rabo de cabelo e pernas aparecem de lado.
+                retangulo(pose, 13, 20 + passoA, 7, 8, contorno);
+                retangulo(pose, 14, 21 + passoA, 5, 6, roupaEscura);
+                retangulo(pose, 13, 27 + passoA, 8, 3, metalEscuro);
+                linha(pose, 15, 22 + passoA, 18, 22 + passoA, metalLuz);
+                retangulo(pose, 12, 12, 11, 10, contorno);
+                retangulo(pose, 13, 13, 9, 8, roupa);
+                linha(pose, 14, 14, 20, 14, roupaLuz);
+                retangulo(pose, 20, 13, 6, 5, metalEscuro);
+                retangulo(pose, 23, 14, 4, 3, metalLuz);
+                ponto(pose, 24, 16, neon);
+                oval(pose, 19, 7, 6, 6, contorno);
+                oval(pose, 18, 6, 5, 5, cabelo);
+                retangulo(pose, 18, 7, 6, 4, pele);
+                ponto(pose, 22, 8, contorno);
+                linha(pose, 15, 4, 20, 3, cabeloLuz);
+            } else {
+                // Frente/costas: cabeça, jaqueta blindada, braços e duas pernas bem separados.
+                retangulo(pose, 10, 20 + passoA, 5, 8, contorno);
+                retangulo(pose, 11, 21 + passoA, 3, 6, roupaEscura);
+                retangulo(pose, 9, 27 + passoA, 7, 3, contorno);
+                retangulo(pose, 10, 28 + passoA, 5, 1, metalLuz);
+                retangulo(pose, 17, 20 - passoA, 5, 8, contorno);
+                retangulo(pose, 18, 21 - passoA, 3, 6, metalEscuro);
+                retangulo(pose, 16, 27 - passoA, 7, 3, contorno);
+                retangulo(pose, 18, 28 - passoA, 4, 1, neon);
+
+                // Braços com luva esquerda e antebraço protético direito.
+                retangulo(pose, 5, 12, 7, 7, contorno);
+                retangulo(pose, 6, 13, 5, 5, roupa);
+                retangulo(pose, 5, 16, 4, 3, pele);
+                retangulo(pose, 20, 12, 7, 7, contorno);
+                retangulo(pose, 21, 13, 5, 5, metal);
+                retangulo(pose, 23, 14, 4, 3, metalLuz);
+                ponto(pose, 22, 17, neon);
+
+                // Jaqueta angular com gola, placas e núcleo luminoso.
+                retangulo(pose, 9, 10, 14, 13, contorno);
+                retangulo(pose, 10, 11, 12, 10, roupa);
+                retangulo(pose, 11, 12, 10, 2, roupaLuz);
+                retangulo(pose, 12, 15, 8, 4, roupaEscura);
+                retangulo(pose, 13, 15, 6, 3, metalEscuro);
+                retangulo(pose, 15, 15, 2, 2, neon);
+                retangulo(pose, 10, 20, 12, 2, ouro);
+
+                oval(pose, 16, 6, 6, 6, contorno);
+                if (vista == 0) {
+                    oval(pose, 16, 6, 5, 5, cabelo);
+                    retangulo(pose, 12, 6, 8, 4, pele);
+                    retangulo(pose, 12, 5, 8, 2, cabelo);
+                    ponto(pose, 14, 8, contorno); ponto(pose, 18, 8, contorno);
+                    ponto(pose, 15, 9, metalLuz); ponto(pose, 17, 9, metalLuz);
+                    linha(pose, 11, 4, 14, 2, cabeloLuz);
+                    ponto(pose, 20, 7, neon);
+                } else {
+                    oval(pose, 16, 6, 5, 5, cabelo);
+                    retangulo(pose, 11, 6, 10, 3, cabelo);
+                    linha(pose, 12, 4, 15, 2, cabeloLuz);
+                    retangulo(pose, 13, 12, 6, 4, roupaEscura);
+                    ponto(pose, 15, 13, neon); ponto(pose, 16, 13, neon);
                 }
-            };
-            auto linha = [&](int x0, int y0, int x1, int y1, eng::Rgba cor) {
-                const int passos = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
-                for (int i = 0; i <= passos; ++i) {
-                    const float t = passos ? static_cast<float>(i) / passos : 0.0f;
-                    pixel(static_cast<int>(std::round(x0 + (x1 - x0) * t)),
-                          static_cast<int>(std::round(y0 + (y1 - y0) * t)), cor);
-                }
-            };
-            auto arco = [&](int cx, int cy, int raio, int inicio, int fim, eng::Rgba cor) {
-                for (int a = inicio; a <= fim; a += 7) {
-                    const float rad = static_cast<float>(a) * 0.01745329252f;
-                    pixel(cx + static_cast<int>(std::round(std::cos(rad) * raio)),
-                          cy + static_cast<int>(std::round(std::sin(rad) * raio)), cor);
-                }
-            };
+            }
 
-            // Sombra oval e botas ficam atrás do corpo visto de cima.
-            oval(16, 17, 12, 13, sombra);
-            const int passo = estado == 1 ? -2 : estado == 2 ? 2 : 0;
-            retangulo(9, 5 + passo, 6, 7, contorno);
-            retangulo(17, 5 - passo, 6, 7, contorno);
-            retangulo(10, 6 + passo, 4, 5, roupaEscura);
-            retangulo(18, 6 - passo, 4, 5, metalEscuro);
-            linha(10, 7 + passo, 13, 7 + passo, metal);
-            linha(18, 7 - passo, 21, 7 - passo, metalLuz);
-            pixel(11, 10 + passo, neon);
-            pixel(20, 10 - passo, neon);
-
-            // Jaqueta blindada, cotoveleiras e braços abertos no plano do chão.
-            oval(16, 15, 10, 9, contorno);
-            oval(16, 15, 8, 8, roupa);
-            retangulo(12, 10, 8, 3, roupaEscura);
-            retangulo(11, 13, 10, 7, roupa);
-            linha(12, 13, 19, 13, roupaLuz);
-            linha(12, 18, 19, 18, roupaEscura);
-            retangulo(14, 14, 4, 4, metalEscuro);
-            pixel(15, 15, neon); pixel(16, 15, neon);
-            pixel(15, 16, ouro);
-
-            // Braço esquerdo de tecido e braço direito protético articulado.
-            retangulo(5, 12, 8, 5, contorno);
-            retangulo(6, 13, 6, 3, roupaLuz);
-            oval(6, 15, 3, 3, pele);
-            retangulo(19, 12, 8, 6, metalEscuro);
-            retangulo(21, 13, 5, 3, metal);
-            retangulo(23, 14, 5, 3, metalLuz);
-            pixel(22, 16, neon); pixel(25, 15, neon);
-            retangulo(24, 17, 4, 3, pele);  // luva/palma articulada
-
-            // Cabeça e cabelo são vistos pelo topo; a face só aparece na borda da direção.
-            oval(16, 23, 7, 7, contorno);
-            oval(16, 22, 6, 6, cabelo);
-            oval(14, 20, 3, 3, cabeloLuz);
-            oval(17, 25, 4, 3, pele);
-            linha(14, 25, 18, 25, cabelo);
-            pixel(15, 26, contorno); pixel(18, 26, contorno);
-            pixel(15, 27, metalLuz); pixel(18, 27, metalLuz);
-            retangulo(12, 19, 8, 2, cabelo);
-            pixel(12, 20, neon); pixel(20, 20, neon);
-
-            // Juntas, cabos e painéis do quadril reforçam os membros tecnológicos.
-            retangulo(19, 18, 4, 4, metalEscuro);
-            retangulo(20, 19, 2, 2, metal);
-            pixel(20, 19, neon);
-            linha(12, 20, 12, 23, ouro);
-            linha(19, 20, 19, 23, ouro);
-
-            if (estado <= 2 || estado == 3 || estado == 6 || estado == 7) {
-                // Katana embainhada ao lado do corpo: bainha, guarda dourada e fio claro.
-                linha(7, 10, 5, 21, contorno);
-                linha(8, 10, 6, 20, cabo);
-                linha(9, 10, 7, 19, fio);
-                pixel(9, 10, brilhoFio);
-                linha(7, 17, 11, 18, ouro);
-                retangulo(4, 21, 3, 3, cabo);
+            if (estado <= 3 || estado >= 6) {
+                // Bainha e empunhadura nas costas, visíveis também ao caminhar.
+                linha(pose, 7, 13, 5, 24, contorno);
+                linha(pose, 8, 13, 6, 23, fio);
+                linha(pose, 7, 16, 10, 17, ouro);
+                retangulo(pose, 4, 11, 3, 4, cabo);
             } else if (estado == 4) {
-                // Preparação: lâmina levantada à frente do corpo.
-                linha(24, 19, 27, 15, cabo);
-                linha(22, 19, 26, 15, ouro);
-                linha(26, 15, 26, 5, contorno);
-                linha(27, 14, 27, 5, fio);
-                linha(28, 13, 28, 5, brilhoFio);
-                pixel(27, 4, metalLuz);
+                linha(pose, 22, 15, 27, 8, cabo);
+                linha(pose, 21, 14, 25, 9, ouro);
+                linha(pose, 25, 9, 29, 3, contorno);
+                linha(pose, 26, 8, 30, 2, fio);
+                linha(pose, 27, 8, 31, 2, metalLuz);
             } else if (estado == 5) {
-                // Corte em arco no plano, com katana, faíscas e rastro ciano.
-                linha(22, 20, 27, 12, cabo);
-                linha(21, 20, 26, 12, ouro);
-                linha(25, 13, 17, 5, contorno);
-                linha(26, 12, 18, 5, fio);
-                linha(27, 12, 19, 5, brilhoFio);
-                arco(16, 19, 14, 205, 335, neon);
-                arco(16, 19, 12, 210, 330, brilhoFio);
-                pixel(5, 13, ouro); pixel(7, 9, metalLuz); pixel(26, 8, neon);
-            }
-
-            if (estado == 3) {
-                // Reação de dano: inclina o tronco e solta faíscas âmbar.
-                linha(7, 12, 10, 10, ouro);
-                pixel(6, 10, metalLuz); pixel(8, 9, ouro);
-                pixel(25, 20, ouro); pixel(27, 18, metalLuz);
-            }
-
-            // Gira o boneco inteiro para cada rumo, mantendo a mesma leitura de cima.
-            eng::Bitmap girado(quadro, quadro);
-            const float angulo = static_cast<float>(direcao) * 0.7853981633974483f;
-            const float c = std::cos(angulo), s = std::sin(angulo), centro = 15.5f;
-            for (int y = 0; y < quadro; ++y)
-                for (int x = 0; x < quadro; ++x) {
-                    const float rx = x - centro, ry = y - centro;
-                    const int sx = static_cast<int>(std::round(c * rx + s * ry + centro));
-                    const int sy = static_cast<int>(std::round(-s * rx + c * ry + centro));
-                    if (pose.dentro(sx, sy)) girado.colocar(x, y, pose.pegar(sx, sy));
+                linha(pose, 22, 16, 27, 9, cabo);
+                linha(pose, 21, 15, 25, 10, ouro);
+                linha(pose, 25, 10, 29, 4, fio);
+                for (int x = 8; x <= 24; ++x) {
+                    const int y = 24 - ((x - 16) * (x - 16)) / 18;
+                    ponto(pose, x, y, neon);
+                    if (x % 2 == 0) ponto(pose, x, y + 1, metalLuz);
                 }
+                ponto(pose, 7, 19, ouro); ponto(pose, 25, 20, ouro);
+            }
+            if (estado == 3) {
+                ponto(pose, 6, 10, ouro); ponto(pose, 8, 8, metalLuz);
+                ponto(pose, 25, 11, ouro); ponto(pose, 27, 9, metalLuz);
+            }
+            if (estado == 6 || estado == 7) {
+                retangulo(pose, 24, 11, 6, 3, contorno);
+                retangulo(pose, 25, 10, 5, 2, metalEscuro);
+                retangulo(pose, 28, 9, 2, 2, metalLuz);
+                ponto(pose, 27, 12, neon);
+                if (estado == 7) {
+                    ponto(pose, 31, 10, ouro); ponto(pose, 30, 9, metalLuz);
+                    ponto(pose, 31, 12, ouro);
+                }
+            }
+
+            if (espelhar) {
+                for (int y = 0; y < quadro; ++y)
+                    for (int x = 0; x < quadro / 2; ++x) {
+                        const eng::Rgba a = pose.pegar(x, y), b = pose.pegar(quadro - 1 - x, y);
+                        pose.colocar(x, y, b); pose.colocar(quadro - 1 - x, y, a);
+                    }
+            }
             for (int y = 0; y < quadro; ++y)
                 for (int x = 0; x < quadro; ++x)
-                    atlas.colocar(estado * quadro + x, direcao * quadro + y,
-                                  girado.pegar(x, y));
+                    atlas.colocar(estado * quadro + x, direcao * quadro + y, pose.pegar(x, y));
         }
     }
     return atlas;

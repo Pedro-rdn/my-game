@@ -33,7 +33,7 @@ EstiloPersonagem estiloBandido();
 EstiloPersonagem estiloBrutamontes();
 EstiloPersonagem estiloChefe();
 
-// Atlas 8x8 da heroína em vista superior: oito direções e estados de caminhada, dano, katana e tiro.
+// Atlas 8x8 da heroína: frente, costas e perfil em oito direções; inclui caminhada, dano e ataques.
 eng::Bitmap gerarAtlasHeroina();
 
 }  // namespace jogo
