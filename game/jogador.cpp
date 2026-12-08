@@ -46,19 +46,18 @@ void desenharPistola(Vector3 centro, col::Vec2 direcao, bool disparou) {
                        altura,
                        centro.z + direcao.y * frente + lateral.y * lado};
     };
-    auto caixa = [&](float inicio, float fim, float meiaLargura, float altura,
-                     Color cor) {
-        const Vector3 a = ponto(inicio, -meiaLargura, altura);
-        const Vector3 b = ponto(fim, -meiaLargura, altura);
-        const Vector3 c = ponto(fim, meiaLargura, altura);
-        const Vector3 d = ponto(inicio, meiaLargura, altura);
-        // Desenha os dois lados para manter a arma visível em qualquer ângulo da câmera.
-        DrawTriangle3D(a, b, c, cor); DrawTriangle3D(a, c, d, cor);
-        DrawTriangle3D(c, b, a, cor); DrawTriangle3D(d, c, a, cor);
-        DrawLine3D(a, b, Color{12, 19, 30, 255});
-        DrawLine3D(b, c, Color{12, 19, 30, 255});
-        DrawLine3D(c, d, Color{12, 19, 30, 255});
-        DrawLine3D(d, a, Color{12, 19, 30, 255});
+    auto caixa = [&](float inicio, float fim, float meiaLargura, float altura, Color cor) {
+        // Faixas estreitas preenchem a silhueta sem depender da orientação do mundo.
+        constexpr int faixas = 8;
+        for (int i = 0; i <= faixas; ++i) {
+            const float lado = -meiaLargura + 2.0f * meiaLargura * i / faixas;
+            DrawLine3D(ponto(inicio, lado, altura), ponto(fim, lado, altura), cor);
+        }
+        const Color contorno{12, 19, 30, 255};
+        DrawLine3D(ponto(inicio, -meiaLargura, altura), ponto(inicio, meiaLargura, altura), contorno);
+        DrawLine3D(ponto(fim, -meiaLargura, altura), ponto(fim, meiaLargura, altura), contorno);
+        DrawLine3D(ponto(inicio, -meiaLargura, altura), ponto(fim, -meiaLargura, altura), contorno);
+        DrawLine3D(ponto(inicio, meiaLargura, altura), ponto(fim, meiaLargura, altura), contorno);
     };
     // Cano, ferrolho e empunhadura formam uma pistola separada do sprite.
     caixa(0.16f, 0.66f, 0.045f, centro.y, Color{177, 204, 214, 255});
@@ -178,7 +177,7 @@ void Jogador::desenhar(const Camera3D& cam, float alpha) const {
     Character::desenhar(cam, alpha);
     if (morto()) return;
     col::Vec2 p = posInterpolada(alpha);
-    desenharPistola(Vector3{p.x, 0.58f, p.y}, mira_ - pos_, recargaTiro_ > cfg::ARMA_CADENCIA - 0.16f);
+    desenharPistola(Vector3{p.x, 0.86f, p.y}, mira_ - pos_, recargaTiro_ > cfg::ARMA_CADENCIA - 0.16f);
 
     // Corte da catana: um arco que se abre e some.
     if (golpeVisual_ > 0.0f) {
@@ -252,6 +251,11 @@ void Jogador::atualizar(float dt) {
 
     paraMira = mira_ - pos_;
     olharPara(paraMira);
+    if (col::comprimento(paraMira) > 0.05f) {
+        const int estado = sprite_.frame % cfg_.atlasQuadrosPorDirecao;
+        sprite_.frame = animador_.frameOitoDirecoes() * cfg_.atlasQuadrosPorDirecao + estado;
+        sprite_.espelhar = false;
+    }
 
     // Catana: golpe em arco na direção da mira (segurar repete no ritmo da cadência)
     if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && golpeRecarga_ <= 0.0f &&

@@ -8,8 +8,9 @@
 - **Partes puras sem raylib** para testar rápido e com sanitizers; o resto usa um raylib falso.
 - **Andares como árvore de salas** (sem ciclos): garante conexão e sala final sem saída; modelos de
   obstáculos longe do meio das paredes para nunca bloquear porta (teste de alcance por flood fill).
-- **Sprite vira pelo deslocamento real**, não pela mira: pedido do usuário ("direção que ando").
-  Diagonal mantém a vista (histerese de 20%) para não tremer; pés avançam por distância (0,45/pose).
+- **Orientação da heroína acompanha a mira, não o movimento**: o atlas escolhe uma das oito poses
+  mais próximas do mouse, enquanto a pistola é desenhada em camada própria e gira livremente no plano.
+  Os bandidos mantêm o comportamento de orientação que já tinham.
 - **Arte por código** (grades de texto 16x16 + paleta): sem arquivos, fácil de variar por estilo.
 - **Dash**: arranque de 0,16 s a ~3,4x a velocidade, com 0,9 s de recarga. A direção é travada no
   começo (input; parado usa a mira) para não "cambalear" se o jogador soltar a tecla. Usa o mesmo
@@ -28,13 +29,20 @@
   A barra aparece no HUD abaixo da recarga do dash.
 - **Parede Sul translúcida**: durante combate, a linha da câmera até um inimigo determina quais
   trechos da parede inferior ficam translúcidos; a colisão permanece sólida.
+- **Iluminação**: shader do framework combina luz ambiente e até dezesseis fontes pontuais; salas
+  visitadas recebem luz de teto e a sala em combate recebe reforço lateral.
+- **Salas não descobertas**: pisos, paredes, obstáculos e portas ficam invisíveis até o jogador
+  entrar na sala; o piso das salas abertas mantém sua textura normal. O minimapa só revela salas visitadas.
 - **Sprites e animações dos personagens**: atlas do bandido tem oito orientações, arma sempre visível,
   passos, pose de dano e dois quadros de disparo. A heroína usa atlas 8x8 de 32 pixels por quadro,
   gerado por código, com detalhes tecnológicos, katana, caminhada, dois quadros de corte e dois de tiro.
-  A heroína foi refeita em vista superior, com membros mecânicos e katana legíveis de cima; o atlas
-  dos bandidos permanece inalterado. A orientação visual acompanha o deslocamento real do personagem.
-- **Tema prisão**: texturas 32x32 geradas por código (sem arquivos), uma vez por andar e
-  compartilhadas por todos os blocos/portas (evita uma textura na GPU por entidade). O desenho usa
+  A heroína usa poses de frente, costas e perfil; o atlas dos bandidos permanece inalterado. O corpo
+  aponta para a mira em oito direções; a pistola é uma
+  camada 3D independente que acompanha o ângulo contínuo da mira.
+- **Tema prisão**: piso usa a terceira textura quadriculada do tileset em
+  `assets/prisao_chao_quadriculado.png`;
+  paredes e portas mantêm texturas 32x32 geradas por código. As texturas são compartilhadas pelo andar
+  (evita uma textura na GPU por entidade). O desenho usa
   rlgl para repetir a textura por unidade do mundo em vez de esticar. As faces são emitidas em
   sentido anti-horário vistas de fora (o raylib liga backface culling) - um teste confere a normal de
   cada face e a variação das coordenadas de textura.

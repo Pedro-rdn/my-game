@@ -18,7 +18,7 @@ namespace jogo {
 namespace {
 
 eng::Bitmap carregarTexturaChao(unsigned semente) {
-    Image imagem = LoadImage(ASSETS_PATH "prisao_chao.png");
+    Image imagem = LoadImage(ASSETS_PATH "prisao_chao_quadriculado.png");
     if (!imagem.data) return texturaChaoPrisao(semente);
 
     ImageFormat(&imagem, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
@@ -122,7 +122,10 @@ Jogador* Andar::iniciar(eng::Cena& cena, int numero, unsigned semente) {
                 WHITE, camada::PAREDE);
             p->definirTextura(&texturaPorta_, 2.0f);
             salas_[i].portas[lado] = p;
-            salas_[static_cast<std::size_t>(j)].portas[eng::ladoOposto(lado)] = p;
+            Sala& vizinha = salas_[static_cast<std::size_t>(j)];
+            vizinha.portas[eng::ladoOposto(lado)] = p;
+            salas_[i].elementosVisuais.push_back(p);
+            vizinha.elementosVisuais.push_back(p);
         }
     }
 
@@ -131,6 +134,8 @@ Jogador* Andar::iniciar(eng::Cena& cena, int numero, unsigned semente) {
         construirObstaculos(i);
     }
     for (int i = 0; i < static_cast<int>(salas_.size()); ++i) calcularSpawns(i);
+
+    atualizarVisibilidadeSalas();
 
     jogador_ = cena.criar<Jogador>(salas_[0].centro);
     return jogador_;
@@ -168,6 +173,10 @@ void Andar::construirParedes(int i) {
             eng::Bloco* b = cena_->criar<eng::Bloco>(p.centro, p.largura, p.profundidade,
                                                     cfg::PAREDE_ALTURA, WHITE, camada::PAREDE);
             b->definirTextura(&texturaParede_, 2.0f);
+            salas_[static_cast<std::size_t>(i)].elementosVisuais.push_back(b);
+            const int vizinha = layout_.vizinho(i, lado);
+            if (vizinha >= 0)
+                salas_[static_cast<std::size_t>(vizinha)].elementosVisuais.push_back(b);
             if (lado == eng::Sul) salas_[static_cast<std::size_t>(i)].paredesSul.push_back(b);
         }
     }
@@ -186,6 +195,7 @@ void Andar::construirObstaculos(int i) {
                                                  o.largura, o.profundidade, o.altura,
                                                  Color{170, 180, 170, 255}, camada::PAREDE);
         b->definirTextura(&texturaParede_, 1.5f);  // pedra mais graúda nos obstáculos
+        salas_[static_cast<std::size_t>(i)].elementosVisuais.push_back(b);
     }
 }
 
@@ -251,6 +261,19 @@ void Andar::atualizar() {
     if (i >= 0 && salas_[static_cast<std::size_t>(i)].estado == Estado::Pendente) ativar(i);
 }
 
+void Andar::atualizarVisibilidadeSalas() {
+    // As paredes de divisa e as portas pertencem aos dois lados; primeiro ocultamos
+    // tudo e depois revelamos os elementos ligados a pelo menos uma sala aberta.
+    for (Sala& s : salas_)
+        for (eng::Entidade* e : s.elementosVisuais)
+            if (e) e->definirVisivel(false);
+    for (Sala& s : salas_) {
+        if (s.estado == Estado::Pendente) continue;
+        for (eng::Entidade* e : s.elementosVisuais)
+            if (e) e->definirVisivel(true);
+    }
+}
+
 void Andar::atualizarTransparenciaParedes() {
     for (Sala& s : salas_)
         for (eng::Bloco* parede : s.paredesSul)
@@ -283,6 +306,7 @@ void Andar::ativar(int i) {
     ativa_ = i;
     for (eng::Porta* p : s.portas)
         if (p) p->fechar();
+    atualizarVisibilidadeSalas();
 
     const bool final = (s.layout.tipo == eng::TipoSala::Final);
     const float escala = 1.0f + cfg::VIDA_INIMIGO_POR_ANDAR * static_cast<float>(numero_ - 1);
@@ -327,6 +351,8 @@ void Andar::limpar(int i) {
 // ------------------------------------------------------------------------ desenho
 void Andar::desenharChao() const {
     for (const Sala& s : salas_) {
+        // Salas pendentes, junto com paredes e portas, ainda não existem visualmente.
+        if (s.estado == Estado::Pendente) continue;
         Color cor = WHITE;
         if (s.layout.tipo == eng::TipoSala::Inicio) cor = Color{200, 215, 240, 255};
         if (s.layout.tipo == eng::TipoSala::Final) cor = Color{240, 200, 200, 255};
@@ -350,14 +376,7 @@ void Andar::encerrar() {
 }
 
 bool Andar::revelada(int i) const {
-    const Sala& s = salas_[static_cast<std::size_t>(i)];
-    if (s.estado != Estado::Pendente) return true;
-    for (int lado = 0; lado < eng::kLados; ++lado) {
-        if (!s.layout.conexao[lado]) continue;
-        const int j = layout_.vizinho(i, lado);
-        if (j >= 0 && salas_[static_cast<std::size_t>(j)].estado != Estado::Pendente) return true;
-    }
-    return false;
+    return salas_[static_cast<std::size_t>(i)].estado != Estado::Pendente;
 }
 
 void Andar::desenharMinimapa(int direita, int topo) const {

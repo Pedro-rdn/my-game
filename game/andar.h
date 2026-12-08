@@ -26,6 +26,7 @@ public:
         col::Vec2               centro;
         Estado                  estado = Estado::Pendente;
         eng::Porta*             portas[eng::kLados] = {nullptr, nullptr, nullptr, nullptr};
+        std::vector<eng::Entidade*> elementosVisuais;
         std::vector<col::Vec2>  spawns;  // pontos livres onde podem surgir inimigos
         std::vector<eng::Bloco*> paredesSul;
     };
@@ -64,6 +65,7 @@ private:
     void calcularSpawns(int i);
     void ativar(int i);
     void limpar(int i);
+    void atualizarVisibilidadeSalas();
     void atualizarTransparenciaParedes();
     int  salaEm(col::Vec2 pos, float margem) const;
     bool revelada(int i) const;

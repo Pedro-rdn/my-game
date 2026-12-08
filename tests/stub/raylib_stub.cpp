@@ -104,6 +104,13 @@ Texture2D LoadTextureFromImage(Image img) {
 void UnloadImage(Image) {}
 void UnloadTexture(Texture2D) { --stub::texturasVivas; }
 void SetTextureFilter(Texture2D, int) {}
+Shader LoadShaderFromMemory(const char*, const char*) { return Shader{1u, nullptr}; }
+int GetShaderLocation(Shader, const char*) { return 1; }
+void SetShaderValue(Shader, int, const void*, int) {}
+void SetShaderValueV(Shader, int, const void*, int, int) {}
+void BeginShaderMode(Shader) {}
+void EndShaderMode() {}
+void UnloadShader(Shader) {}
 
 // ---- rlgl falso (ver tests/stub/rlgl.h) ----
 void rlSetTexture(unsigned int) {}
@@ -112,6 +119,7 @@ void rlEnableDepthMask() {}
 void rlBegin(int) {}
 void rlEnd() {}
 void rlColor4ub(unsigned char, unsigned char, unsigned char, unsigned char) {}
+void rlNormal3f(float, float, float) {}
 void rlTexCoord2f(float u, float v) {
     if (stub::nVerticesRlgl < stub::kMaxVerticesRlgl) stub::texcoordsRlgl[stub::nVerticesRlgl] = {u, v};
 }

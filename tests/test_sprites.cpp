@@ -312,7 +312,7 @@ static void teste_atlas() {
 }
 
 static void teste_atlas_heroina() {
-    std::printf("arte: atlas detalhado da heroina tem oito direcoes, katana e pistola\n");
+    std::printf("arte: atlas detalhado da heroina tem oito direcoes, katana e pose de tiro\n");
     const Bitmap atlas = gerarAtlasHeroina();
     VERIFICAR(atlas.largura == 256 && atlas.altura == 256);
     for (int direcao = 0; direcao < 8; ++direcao) {

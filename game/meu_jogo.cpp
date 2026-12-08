@@ -4,12 +4,17 @@
 
 namespace jogo {
 
-void MeuJogo::iniciar() { novaPartida(); }
+void MeuJogo::iniciar() {
+    iluminacao_.iniciar();
+    iluminacao_.definirAmbiente(Vector3{0.32f, 0.33f, 0.38f});
+    novaPartida();
+}
 
 void MeuJogo::encerrar() {
     jogador_ = nullptr;
     cena_.reset();      // libera as texturas das entidades enquanto a janela ainda existe
     andar_.encerrar();  // e as texturas do andar (parede, chão, porta)
+    iluminacao_.encerrar();
 }
 
 void MeuJogo::novaPartida() {
@@ -54,11 +59,35 @@ void MeuJogo::desenhar(float alpha) {
     col::Vec2 p = jogador_->posInterpolada(alpha);
     camera_.seguir(Vector3{p.x, 0.0f, p.y}, GetFrameTime());
 
+    iluminacao_.limparLuzes();
+    for (const Andar::Sala& sala : andar_.salas()) {
+        if (sala.estado != Andar::Estado::Ativa) continue;
+        const Color cor = sala.layout.tipo == eng::TipoSala::Final
+            ? Color{255, 166, 112, 255} : Color{255, 226, 178, 255};
+        iluminacao_.adicionarLuzPontual(Vector3{sala.centro.x, 2.15f, sala.centro.y},
+                                         cor, 1.25f, 22.0f);
+        // Luzes menores nas laterais dão volume aos pilares e às paredes em combate.
+        for (const col::Vec2 offset : {col::Vec2{-5.0f, -3.5f}, col::Vec2{5.0f, -3.5f},
+                                       col::Vec2{-5.0f, 3.5f}, col::Vec2{5.0f, 3.5f}})
+            iluminacao_.adicionarLuzPontual(
+                Vector3{sala.centro.x + offset.x, 2.0f, sala.centro.y + offset.y},
+                cor, 0.48f, 13.0f);
+    }
+    for (const Andar::Sala& sala : andar_.salas()) {
+        if (sala.estado != Andar::Estado::Limpa) continue;
+        const Color cor = sala.layout.tipo == eng::TipoSala::Inicio
+            ? Color{185, 220, 255, 255} : Color{255, 224, 184, 255};
+        iluminacao_.adicionarLuzPontual(Vector3{sala.centro.x, 2.15f, sala.centro.y},
+                                         cor, 0.95f, 20.0f);
+    }
+
     BeginMode3D(camera_.raw());
+    iluminacao_.comecar(camera_.raw());
     andar_.desenharChao();
     cena_->desenhar(camera_.raw(), alpha);
     if (mouseNoChao_) DrawSphere(alvoMouse_, 0.15f, RED);  // mira
     if (debug_) cena_->desenharColisoes();
+    iluminacao_.terminar();
     EndMode3D();
 
     cena_->desenharHud(camera_.raw());  // barras de vida dos inimigos

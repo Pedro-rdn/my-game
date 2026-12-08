@@ -317,44 +317,47 @@ static int quadroDoSprite(const eng::Character& c) {
 }
 
 static void teste_sprite_muda_com_a_direcao() {
-    std::printf("sprites: o jogador vira para a direcao em que anda\n");
+    std::printf("sprites: o corpo do jogador segue a mira em oito direcoes\n");
     comecar();
     Mundo m;
     VERIFICAR(m.j->sprite().colunas == 8 && m.j->sprite().linhas == 8);  // oito ângulos
     VERIFICAR(vistaDoSprite(*m.j) == 0 && quadroDoSprite(*m.j) == 0);   // nasce de frente, parado
 
-    struct Caso { int tecla; int vista; int direcao; };
-    const Caso casos[] = {{KEY_S, 0, 0}, {KEY_W, 1, 4}, {KEY_D, 2, 6}, {KEY_A, 2, 2}};
+    struct Caso { int direcao; col::Vec2 vetor; };
+    const Caso casos[] = {
+        {0, {0, 1}}, {1, {-1, 1}}, {2, {-1, 0}}, {3, {-1, -1}},
+        {4, {0, -1}}, {5, {1, -1}}, {6, {1, 0}}, {7, {1, 1}},
+    };
     for (const Caso& c : casos) {
         limparEntrada();
-        stub::teclas[c.tecla] = true;
+        stub::teclas[KEY_D] = true;  // movimento não controla a orientação
+        m.j->definirMira(m.j->pos() + c.vetor * 1000.0f);
         std::set<int> quadros;
         for (int i = 0; i < 40; ++i) {
             rodar(m, 1);
             quadros.insert(quadroDoSprite(*m.j));
         }
-        VERIFICAR(vistaDoSprite(*m.j) == c.vista);
         VERIFICAR(direcaoOitoDoSprite(*m.j) == c.direcao && !m.j->sprite().espelhar);
         VERIFICAR(quadros.size() == 3);  // andando, passa pelos tres quadros
         // solta a tecla: para de pe, mesma direcao
         limparEntrada();
         rodar(m, 15);
         VERIFICAR(quadroDoSprite(*m.j) == 0);
-        VERIFICAR(vistaDoSprite(*m.j) == c.vista && direcaoOitoDoSprite(*m.j) == c.direcao);
+        VERIFICAR(direcaoOitoDoSprite(*m.j) == c.direcao);
         // volta ao centro da sala para a proxima direcao
         m.j->teletransportar(col::Vec2{0, 0});
         rodar(m, 2);
     }
 }
 
-static void teste_sprite_ignora_a_mira() {
-    std::printf("sprites: a mira do mouse nao vira o sprite\n");
+static void teste_sprite_segue_a_mira_ao_andar() {
+    std::printf("sprites: o corpo segue a mira mesmo andando em outra direcao\n");
     comecar();
     Mundo m;
-    m.j->definirMira(col::Vec2{-20, 0});  // mira para a esquerda...
-    stub::teclas[KEY_D] = true;           // ...e anda para a direita
+    m.j->definirMira(m.j->pos() + col::Vec2{-2000, 0});
+    stub::teclas[KEY_D] = true;
     rodar(m, 20);
-    VERIFICAR(direcaoOitoDoSprite(*m.j) == 6 && !m.j->sprite().espelhar);
+    VERIFICAR(direcaoOitoDoSprite(*m.j) == 2 && !m.j->sprite().espelhar);
     limparEntrada();
 }
 
@@ -366,6 +369,7 @@ static void teste_sprite_parado_na_parede() {
     rodar(m, 55);  // sai do eixo da porta
     stub::teclas[KEY_D] = false;
     stub::teclas[KEY_S] = true;
+    m.j->definirMira(m.j->pos() + col::Vec2{0, 10});
     rodar(m, 180);  // chegou na parede Sul e continua apertando
     VERIFICAR(!m.j->animador().andando());
     VERIFICAR(quadroDoSprite(*m.j) == 0);
@@ -374,12 +378,13 @@ static void teste_sprite_parado_na_parede() {
     limparEntrada();
     m.j->teletransportar(col::Vec2{0, 0});
     rodar(m, 20);
+    m.j->definirMira(m.j->pos() + col::Vec2{0, 10});
     const float x0 = m.j->pos().x;
     m.j->receberDano(1.0f, col::Vec2{1, 0});  // leva um empurrao para a direita
     rodar(m, 12);
     VERIFICAR(m.j->pos().x > x0 + 0.1f);       // foi empurrado de verdade
     VERIFICAR(!m.j->animador().andando() && quadroDoSprite(*m.j) == 0);
-    VERIFICAR(vistaDoSprite(*m.j) == 0);       // e nao virou de lado
+    VERIFICAR(direcaoOitoDoSprite(*m.j) == 0); // continua orientado pela mira
 }
 
 static void teste_sprite_dos_inimigos() {
@@ -615,7 +620,7 @@ static void teste_dash() {
     const float andou = m.j->pos().x - x0;
     VERIFICAR(andou > 3.2f && andou < 4.2f);  // bem mais que andar (~1,1 no mesmo tempo)
     VERIFICAR(perto(m.j->pos().y, y0, 0.01f));
-    VERIFICAR(vistaDoSprite(*m.j) == 2 && !m.j->sprite().espelhar);  // olhou para a direita
+    VERIFICAR(direcaoOitoDoSprite(*m.j) == 4 && !m.j->sprite().espelhar);  // segue mirando para cima
 
     // Em recarga, apertar de novo nao da outro dash.
     rodar(m, 2);
@@ -1414,7 +1419,7 @@ int main() {
     teste_interpolacao();
     teste_jogador_andar();
     teste_sprite_muda_com_a_direcao();
-    teste_sprite_ignora_a_mira();
+    teste_sprite_segue_a_mira_ao_andar();
     teste_sprite_parado_na_parede();
     teste_sprite_dos_inimigos();
     teste_animacoes_heroina_e_bandido();

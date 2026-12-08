@@ -14,8 +14,10 @@
   Entrou/Ficou/Saiu, `Id` com geração.
 - `engine/gerador_andar.*` (`engine_gerador`): árvore de salas numa grade, determinística pela semente
   (usa a saída crua do mt19937, igual em qualquer SO). Sala final = a mais distante, sempre folha.
-- `engine/animador.*` + `engine/pixelart.*` (`engine_sprites`): vista/quadro pelo deslocamento real;
+- `engine/animador.*` + `engine/pixelart.*` (`engine_sprites`): vista/quadro em oito direções;
   bitmap RGBA, paleta, desenho por texto.
+- `engine/iluminacao.*`: iluminação 3D compartilhada, com ambiente ajustável e até dezesseis luzes
+  pontuais por quadro, aplicada durante o passe 3D.
 - `game/arte_personagem.*`: arte 16x16 por código (também sem raylib).
 - `game/arte_prisao.*`: texturas 32x32 do tema prisão (parede de tijolo, chão de ladrilho, porta de
   grades) por código, sem emenda entre repetições (também sem raylib).
@@ -34,17 +36,22 @@
   entidade é dono dela).
 
 ## Jogo (`game`)
-- `Jogador : Character`: WASD, mira com mouse, arma (tiro, botão esquerdo), catana (golpe em
+- `Jogador : Character`: WASD, mira com mouse que orienta o corpo em oito direções; pistola separada
+  do atlas, rotacionada continuamente pela mira, arma (tiro, botão esquerdo), catana (golpe em
   arco que também reflete tiros próximos, botão direito) e dash (SHIFT).
 - `Inimigo : Character`: IA com linha de visão; `ConfigInimigo` (dados) + `bandido()/brutamontes()/chefe()`.
   Bandido carrega `assets/bandido_armado.png`: oito orientações, arma visível, dois passos, reação ao dano
   e dois quadros de disparo. A heroína usa atlas 8x8 de quadros 32x32 gerado por código, com membros
-  tecnológicos, katana, pistola, caminhada, ataque e disparo.
+  tecnológicos, katana, caminhada e ataque. A pistola da heroína é desenhada separadamente para girar
+  360 graus sem limitar o corpo às oito orientações.
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.
+  Os elementos de cada sala são ocultados até sua descoberta; o piso normal só é desenhado nas salas abertas.
   Trechos da parede Sul ficam translúcidos quando a linha da câmera até um inimigo cruza a parede.
-  Gera as texturas do tema uma vez por andar (compartilhadas) e as libera em `encerrar()`.
+  Carrega o piso de `assets/prisao_chao_quadriculado.png`; paredes e portas continuam com texturas geradas
+  por código. Os recursos são compartilhados pelo andar e liberados em `encerrar()`.
 - `MeuJogo : eng::Jogo`: andares, `E` desce, `R` reinicia, `F1` debug, HUD.
+  Cada sala aberta recebe uma luz de teto; a sala em combate ganha fontes laterais adicionais.
 - Números de balanceamento: `game/config_jogo.h` (incl. `CATANA_*`, `PARRY_*` e `DASH_*`).
 
 ## Convenções

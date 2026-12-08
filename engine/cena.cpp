@@ -70,7 +70,7 @@ void Cena::desenhar(const Camera3D& cam, float alpha) const {
     // senão a parte transparente de um sprite esconderia o que está atrás dele.
     ordem_.clear();
     for (const auto& e : entidades_) {
-        if (!e->viva()) continue;
+        if (!e->viva() || !e->visivel()) continue;
         if (e->transparente()) ordem_.push_back(e.get());
         else e->desenhar(cam, alpha);
     }
@@ -86,7 +86,7 @@ void Cena::desenhar(const Camera3D& cam, float alpha) const {
 
 void Cena::desenharHud(const Camera3D& cam) const {
     for (const auto& e : entidades_)
-        if (e->viva()) e->desenharHud(cam);
+        if (e->viva() && e->visivel()) e->desenharHud(cam);
 }
 
 void Cena::desenharColisoes() const {

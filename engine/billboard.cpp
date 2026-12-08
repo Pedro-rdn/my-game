@@ -63,33 +63,39 @@ void desenharCaixaTexturizada(const Textura& textura, Vector3 centro, Vector3 ta
     };
 
     // +X e -X (plano ZY), em sentido anti-horário visto de fora (o raylib usa culling)
+    rlNormal3f(1.0f, 0.0f, 0.0f);
     vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.z + hz, centro.y - hy);
     vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.z - hz, centro.y - hy);
     vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.z - hz, centro.y + hy);
     vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.z + hz, centro.y + hy);
 
+    rlNormal3f(-1.0f, 0.0f, 0.0f);
     vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.z - hz, centro.y - hy);
     vertice({centro.x - hx, centro.y - hy, centro.z + hz}, centro.z + hz, centro.y - hy);
     vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.z + hz, centro.y + hy);
     vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.z - hz, centro.y + hy);
 
     // +Z e -Z (plano XY)
+    rlNormal3f(0.0f, 0.0f, 1.0f);
     vertice({centro.x - hx, centro.y - hy, centro.z + hz}, centro.x - hx, centro.y - hy);
     vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.x + hx, centro.y - hy);
     vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.x + hx, centro.y + hy);
     vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.x - hx, centro.y + hy);
 
+    rlNormal3f(0.0f, 0.0f, -1.0f);
     vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.x + hx, centro.y - hy);
     vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.x - hx, centro.y - hy);
     vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.x - hx, centro.y + hy);
     vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.x + hx, centro.y + hy);
 
     // +Y e -Y (plano XZ)
+    rlNormal3f(0.0f, 1.0f, 0.0f);
     vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.x - hx, centro.z + hz);
     vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.x + hx, centro.z + hz);
     vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.x + hx, centro.z - hz);
     vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.x - hx, centro.z - hz);
 
+    rlNormal3f(0.0f, -1.0f, 0.0f);
     vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.x - hx, centro.z - hz);
     vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.x + hx, centro.z - hz);
     vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.x + hx, centro.z + hz);

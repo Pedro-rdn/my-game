@@ -25,6 +25,8 @@ public:
     virtual void desenharHud(const Camera3D& /*cam*/) const {}
     // true se usa transparência (sprites): são desenhadas depois, de trás para frente.
     virtual bool transparente() const { return false; }
+    bool visivel() const { return visivel_; }
+    void definirVisivel(bool visivel) { visivel_ = visivel; }
 
     // Chamado por quem acerta esta entidade (projéteis, explosões...).
     virtual void receberDano(float /*dano*/, col::Vec2 /*direcao*/) {}
@@ -62,6 +64,7 @@ private:
     col::Vec2 posAnt_;
     Cena*     cena_ = nullptr;
     bool      viva_ = true;
+    bool      visivel_ = true;
 };
 
 }  // namespace eng

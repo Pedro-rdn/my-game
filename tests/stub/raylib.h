@@ -11,6 +11,7 @@ struct Rectangle { float x, y, width, height; };
 struct Image { void* data; int width, height, mipmaps, format; };
 struct Texture { unsigned int id; int width, height, mipmaps, format; };
 typedef Texture Texture2D;
+struct Shader { unsigned int id; int* locs; };
 constexpr int PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 = 7;
 struct Camera3D { Vector3 position, target, up; float fovy; int projection; };
 struct Ray { Vector3 position, direction; };
@@ -35,6 +36,7 @@ enum { KEY_SPACE = 32, KEY_A = 65, KEY_D = 68, KEY_E = 69, KEY_R = 82, KEY_S = 8
 enum { MOUSE_BUTTON_LEFT = 0, MOUSE_BUTTON_RIGHT = 1 };
 enum { CAMERA_PERSPECTIVE = 0 };
 enum { TEXTURE_FILTER_POINT = 0 };
+enum { SHADER_UNIFORM_FLOAT = 0, SHADER_UNIFORM_VEC3 = 2, SHADER_UNIFORM_INT = 4 };
 
 void SetConfigFlags(unsigned int);
 void InitWindow(int, int, const char*);
@@ -80,6 +82,13 @@ Texture2D LoadTextureFromImage(Image);
 void UnloadImage(Image);
 void UnloadTexture(Texture2D);
 void SetTextureFilter(Texture2D, int);
+Shader LoadShaderFromMemory(const char*, const char*);
+int GetShaderLocation(Shader, const char*);
+void SetShaderValue(Shader, int, const void*, int);
+void SetShaderValueV(Shader, int, const void*, int, int);
+void BeginShaderMode(Shader);
+void EndShaderMode();
+void UnloadShader(Shader);
 
 // ---- só existe no falso: controle e contadores para os testes ----
 namespace stub {

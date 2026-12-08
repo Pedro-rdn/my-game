@@ -1,7 +1,8 @@
 # Estado atual
 
 Último commit conhecido: 93de83d (dash). Suíte atual: 5 testes passaram. Heroína com membros tecnológicos,
-katana, pistola, atlas 32x32 em oito direções e animações de caminhada, ataque e disparo; bandidos com
+katana, atlas 32x32 em oito direções e animações de caminhada e ataque; a pistola é uma camada separada
+que acompanha a mira em 360 graus; bandidos com
 armas, caminhada, reação a dano e disparos animados.
 Tema prisão em andamento (não commitado): texturas procedurais de parede, chão e porta
 (`game/arte_prisao.*`), blocos/portas texturizados e chão texturizado.
@@ -14,6 +15,8 @@ próximos, dano, empurrão e barra de estamina que recarrega rápido ao acertar)
 inferior ficam translúcidos quando encobrem inimigos · bandidos usam atlas armado de oito direções
 da referência do usuário · heroína com atlas detalhado de 32x32 e animações de andar, atacar e atirar · tema prisão
 (paredes de tijolo, chão de ladrilho e portas de grade texturizados).
+Salas pendentes (piso, paredes, obstáculos e portas) e seus ícones no minimapa ficam ocultos até serem visitadas.
+O framework possui shader de iluminação ambiente e pontual; cada sala aberta ganha luz e a sala ativa recebe reforço.
 
 ## Limitações conhecidas
 - Visual real (raylib) nunca verificado pelo Claude; só lógica e o atlas ampliado (`docs/sprites.png`).

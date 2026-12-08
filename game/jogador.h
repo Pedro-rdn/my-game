@@ -3,8 +3,8 @@
 
 namespace jogo {
 
-// O personagem controlado pelo jogador: WASD anda, o mouse mira, botão esquerdo atira,
-// botão direito corta com a katana (o corte também reflete tiros próximos), SHIFT dá o dash.
+// WASD move sem girar o corpo; a mira do mouse orienta a heroína em oito direções e
+// a pistola numa camada independente de 360 graus. Esquerdo atira, direito corta, SHIFT dá dash.
 class Jogador : public eng::Character {
 public:
     explicit Jogador(col::Vec2 pos);

@@ -18,5 +18,6 @@ void rlEnableDepthMask();
 void rlBegin(int mode);
 void rlEnd();
 void rlColor4ub(unsigned char r, unsigned char g, unsigned char b, unsigned char a);
+void rlNormal3f(float x, float y, float z);
 void rlTexCoord2f(float u, float v);
 void rlVertex3f(float x, float y, float z);

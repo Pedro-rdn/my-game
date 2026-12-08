@@ -4,6 +4,7 @@
 #include "engine/aplicacao.h"
 #include "engine/camera.h"
 #include "engine/cena.h"
+#include "engine/iluminacao.h"
 #include "game/andar.h"
 
 namespace jogo {
@@ -37,6 +38,7 @@ private:
     Andar                      andar_;
     Jogador*                   jogador_ = nullptr;  // vale enquanto cena_ viver
     eng::Camera3DInclinada     camera_;
+    eng::Iluminacao            iluminacao_;
     unsigned                   semente_ = 1;
     int                        numeroAndar_ = 1;
     bool                       debug_ = false;
