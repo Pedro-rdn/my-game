@@ -8,9 +8,32 @@
 #include <cmath>
 #include <vector>
 
+#ifndef ASSETS_PATH
+#define ASSETS_PATH "assets/"
+#endif
+
 namespace jogo {
 
 namespace {
+
+eng::Bitmap carregarAtlasHeroina() {
+    Image imagem = LoadImage(ASSETS_PATH "heroina_atlas.png");
+    if (!imagem.data || imagem.width != 512 || imagem.height != 512) {
+        if (imagem.data) UnloadImage(imagem);
+        return gerarAtlasHeroina();
+    }
+
+    ImageFormat(&imagem, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    eng::Bitmap atlas(imagem.width, imagem.height);
+    const Color* pixels = static_cast<const Color*>(imagem.data);
+    for (int y = 0; y < imagem.height; ++y)
+        for (int x = 0; x < imagem.width; ++x) {
+            const Color p = pixels[static_cast<std::size_t>(y) * imagem.width + x];
+            atlas.colocar(x, y, eng::Rgba{p.r, p.g, p.b, p.a});
+        }
+    UnloadImage(imagem);
+    return atlas;
+}
 
 // A pistola vive numa camada própria no plano do jogo. O eixo acompanha o mouse
 // continuamente; por isso não fica preso às oito poses do atlas da personagem.
@@ -58,7 +81,7 @@ eng::Character::Config Jogador::criarConfig() {
     c.velocidade = cfg::JOGADOR_VELOCIDADE;
     c.tempoInvulneravel = cfg::JOGADOR_INVULNERAVEL;
     c.corSprite = SKYBLUE;
-    c.atlas = gerarAtlasHeroina();
+    c.atlas = carregarAtlasHeroina();
     c.atlasOitoDirecoes = true;
     c.atlasQuadrosPorDirecao = 8;  // parado, passos, impacto, katana e tiro
     c.atlasQuadroAtaque = 4;
