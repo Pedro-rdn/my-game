@@ -22,6 +22,20 @@ Da raiz do projeto:
 
 O `engine/*.cpp` do primeiro comando já inclui as peças puras. Ao criar arquivo novo, ajuste esses comandos
 e o `CMakeLists.txt` (o `ctest` real só roda onde o raylib compila, ou seja, no Windows do usuário).
+
+## Build no Windows (raylib de verdade)
+No prompt do projeto, com o `vcvars64` do Visual Studio carregado:
+
+    cmake --build out\build\x64-debug
+    ctest --test-dir out\build\x64-debug --output-on-failure
+
+Se aparecer `HEAP CORRUPTION DETECTED` (ou crash estranho ao fechar o jogo), quase sempre é
+**objeto velho no build**: uma classe mudou de tamanho e algum `.cpp` que a usa não foi recompilado.
+Confira com `ninja -C out\build\x64-debug -t deps <arquivo>.obj` (poucas ou nenhuma dependência =
+build suspeito). Limpe só os alvos do projeto (o raylib fica) e recompile:
+
+    ninja -C out\build\x64-debug -t clean engine engine_colisao engine_gerador engine_sprites jogo teste_jogo teste_colisao teste_gerador teste_sprites
+    cmake --build out\build\x64-debug
 Se o stub não tiver uma função do raylib que você usou, declare-a em `tests/stub/raylib.h` com a
 assinatura da 5.5 e implemente em `raylib_stub.cpp`.
 

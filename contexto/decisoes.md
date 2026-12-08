@@ -11,19 +11,23 @@
 - **Sprite vira pelo deslocamento real**, não pela mira: pedido do usuário ("direção que ando").
   Diagonal mantém a vista (histerese de 20%) para não tremer; pés avançam por distância (0,45/pose).
 - **Arte por código** (grades de texto 16x16 + paleta): sem arquivos, fácil de variar por estilo.
-- **Parry**: janela de 0,2 s em vez de frame exato (mais justo); errar custa 0,8 s, acertar devolve a
-  recarga; tiro volta para o mouse com dano x2 e só pode ser refletido uma vez.
 - **Dash**: arranque de 0,16 s a ~3,4x a velocidade, com 0,9 s de recarga. A direção é travada no
   começo (input; parado usa a mira) para não "cambalear" se o jogador soltar a tecla. Usa o mesmo
   `andar()` do Character, então colisão/deslize continuam valendo. Sem invulnerabilidade: é
-  mobilidade, não defesa (o parry já cobre isso).
+  mobilidade, não defesa (a katana cobre a defesa próxima).
 - **Novo rumo do jogo** (pedido do usuário, em construção): anti-herói com catana e partes
   robóticas fugindo da cadeia; enfrenta bandidos E heróis; bullet hell; roguelike. Visual
   **confirmado: 3D inclinado com sprites 2D** (estilo Gungeon) em vez de 2D puro.
-- **Catana E arma de fogo** (o usuário pediu os dois): esquerdo atira, direito corta,
-  ESPAÇO defende, SHIFT dá dash. Convenção de shooter (ataque no esquerdo, melee no direito).
+- **Catana E arma de fogo** (o usuário pediu os dois): esquerdo atira, direito corta com a katana,
+  SHIFT dá dash. Convenção de shooter (ataque no esquerdo, melee no direito).
   O golpe usa `consultarCirculo` + filtro de ângulo + raycast contra parede (não corta através
-  de muro); o parry deixou de usar o botão direito.
+  de muro) e reflete tiros inimigos próximos (`CATANA_REFLETIR_*` em `config_jogo.h`); cada tiro
+  só é refletido uma vez. Não há mais defesa separada (parry removido).
+- **Tema prisão**: texturas 32x32 geradas por código (sem arquivos), uma vez por andar e
+  compartilhadas por todos os blocos/portas (evita uma textura na GPU por entidade). O desenho usa
+  rlgl para repetir a textura por unidade do mundo em vez de esticar. As faces são emitidas em
+  sentido anti-horário vistas de fora (o raylib liga backface culling) - um teste confere a normal de
+  cada face e a variação das coordenadas de textura.
 - **Determinismo**: mesma `(semente, andar)` → mesmo andar em qualquer SO.
 - Bug já resolvido a lembrar: não guardar ponteiro de projétil depois de a cena poder destruí-lo
   (use `contar<>` ou paraCada); entidades criadas num update só entram no fim dele.

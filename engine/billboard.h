@@ -55,4 +55,10 @@ Textura criarTexturaDeBitmap(const Bitmap& bmp);
 // Boneco 16x16 gerado por código, para testar sem nenhum arquivo de arte.
 Textura criarTexturaPlaceholder(Color corpo);
 
+// Desenha uma caixa com a textura repetida: uma repetição a cada
+// `unidadesPorRepeticao` unidades do mundo (nada de textura esticada).
+// `centro` é o centro da caixa; `tamanho` é largura (X), altura (Y) e comprimento (Z).
+void desenharCaixaTexturizada(const Textura& textura, Vector3 centro, Vector3 tamanho,
+                             float unidadesPorRepeticao, Color tinta = WHITE);
+
 }  // namespace eng

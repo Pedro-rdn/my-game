@@ -33,8 +33,8 @@ Jogador::Jogador(col::Vec2 pos) : Character(criarConfig(), pos), mira_(pos) {
     tiro_.mascaraImpacto = camada::PAREDE | camada::INIMIGO;
 }
 
-float Jogador::prontidaParry() const {
-    return 1.0f - std::min(1.0f, recargaParry_ / cfg::PARRY_RECARGA);
+float Jogador::prontidaKatana() const {
+    return 1.0f - std::min(1.0f, golpeRecarga_ / cfg::CATANA_CADENCIA);
 }
 
 float Jogador::prontidaDash() const {
@@ -52,30 +52,15 @@ int Jogador::refletirTirosProximos(col::Vec2 paraMira) {
     const col::Vec2 centro = pos_;
     cena()->paraCada<eng::Projetil>([&](eng::Projetil& p) {
         if (p.refletido() || !(p.mascaraImpacto() & camada::JOGADOR)) return;  // so tiros que me acertariam
-        if (col::comprimento(p.pos() - centro) > cfg::PARRY_RAIO) return;
+        if (col::comprimento(p.pos() - centro) > cfg::CATANA_REFLETIR_RAIO) return;
         // devolve para onde o mouse aponta; sem mira, volta por onde veio
         col::Vec2 d = col::comprimento(paraMira) > 0.05f ? paraMira : -p.direcao();
-        if (p.refletir(d, camada::PAREDE | camada::INIMIGO, cfg::PARRY_MULT_DANO,
-                       cfg::PARRY_MULT_VEL, Color{120, 230, 255, 255}))
+        if (p.refletir(d, camada::PAREDE | camada::INIMIGO,
+                       cfg::CATANA_REFLETIR_MULT_DANO,
+                       cfg::CATANA_REFLETIR_MULT_VEL, Color{120, 230, 255, 255}))
             ++n;
     });
     return n;
-}
-
-void Jogador::tentarDefesa(col::Vec2 paraMira) {
-    if (IsKeyPressed(KEY_SPACE) && recargaParry_ <= 0.0f) {
-        janelaParry_ = cfg::PARRY_JANELA;
-        recargaParry_ = cfg::PARRY_RECARGA;
-    }
-    if (janelaParry_ > 0.0f) {
-        // a janela inteira vale: tiro que chega durante ela tambem e refletido
-        const int n = refletirTirosProximos(paraMira);
-        if (n > 0) {
-            refletidos_ += n;
-            brilhoParry_ = 0.25f;
-            recargaParry_ = std::min(recargaParry_, cfg::PARRY_RECARGA_ACERTO);  // acertou: pode defender de novo logo
-        }
-    }
 }
 
 // Golpe em arco: consulta os inimigos num círculo e filtra os que estão no ângulo.
@@ -101,6 +86,8 @@ int Jogador::golpear(col::Vec2 direcao) {
                                                                 col::normalizado(para));
         ++acertos;
     }
+    // A katana reflete tiros proximos: o tiro voltado machuca quem atirou.
+    refletidos_ += refletirTirosProximos(direcao);
     return acertos;
 }
 
@@ -138,17 +125,10 @@ void Jogador::desenhar(const Camera3D& cam, float alpha) const {
     }
 
     Vector3 centro{p.x, 0.05f, p.y};
-    if (brilhoParry_ > 0.0f)
-        DrawCircle3D(centro, cfg::PARRY_RAIO, Vector3{1, 0, 0}, 90.0f, Color{255, 220, 80, 255});
-    else if (janelaParry_ > 0.0f)
-        DrawCircle3D(centro, cfg::PARRY_RAIO, Vector3{1, 0, 0}, 90.0f, Color{120, 230, 255, 255});
 }
 
 void Jogador::atualizar(float dt) {
     Character::atualizar(dt);  // timers e empurrão
-    janelaParry_ = std::max(0.0f, janelaParry_ - dt);
-    recargaParry_ = std::max(0.0f, recargaParry_ - dt);
-    brilhoParry_ = std::max(0.0f, brilhoParry_ - dt);
     dashTempo_ = std::max(0.0f, dashTempo_ - dt);
     dashRecarga_ = std::max(0.0f, dashRecarga_ - dt);
     golpeRecarga_ = std::max(0.0f, golpeRecarga_ - dt);
@@ -182,9 +162,6 @@ void Jogador::atualizar(float dt) {
     // Durante o dash, só o arranque move (e ele não pode ser reiniciado: a recarga segura).
     if (dashTempo_ > 0.0f) andar(dashDir_ * cfg::DASH_MULT_VEL, dt);
     else if (len > 0.0f) andar(dirEntrada, dt);
-
-    // Defender (parry)
-    tentarDefesa(paraMira);
 
     // Catana: golpe em arco na direção da mira (segurar repete no ritmo da cadência)
     if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && golpeRecarga_ <= 0.0f &&

@@ -1,5 +1,6 @@
 // Implementação do raylib falso (ver tests/stub/raylib.h).
 #include "raylib.h"
+#include "rlgl.h"
 
 #include <cstdio>
 #include <cstring>
@@ -15,6 +16,10 @@ int  janelaAberta = 0;
 long quadros = 0;
 long maxQuadros = 600;
 long chamadasDeDesenho = 0;
+long verticesDesenhados = 0;
+Vector3 verticesRlgl[kMaxVerticesRlgl];
+Vector2 texcoordsRlgl[kMaxVerticesRlgl];
+int     nVerticesRlgl = 0;
 
 void reiniciar() {
     std::memset(teclas, 0, sizeof teclas);
@@ -27,6 +32,8 @@ void reiniciar() {
     quadros = 0;
     maxQuadros = 600;
     chamadasDeDesenho = 0;
+    verticesDesenhados = 0;
+    nVerticesRlgl = 0;
 }
 }  // namespace stub
 
@@ -95,3 +102,16 @@ Texture2D LoadTextureFromImage(Image img) {
 void UnloadImage(Image) {}
 void UnloadTexture(Texture2D) { --stub::texturasVivas; }
 void SetTextureFilter(Texture2D, int) {}
+
+// ---- rlgl falso (ver tests/stub/rlgl.h) ----
+void rlSetTexture(unsigned int) {}
+void rlBegin(int) {}
+void rlEnd() {}
+void rlColor4ub(unsigned char, unsigned char, unsigned char, unsigned char) {}
+void rlTexCoord2f(float u, float v) {
+    if (stub::nVerticesRlgl < stub::kMaxVerticesRlgl) stub::texcoordsRlgl[stub::nVerticesRlgl] = {u, v};
+}
+void rlVertex3f(float x, float y, float z) {
+    ++stub::verticesDesenhados;
+    if (stub::nVerticesRlgl < stub::kMaxVerticesRlgl) stub::verticesRlgl[stub::nVerticesRlgl++] = {x, y, z};
+}

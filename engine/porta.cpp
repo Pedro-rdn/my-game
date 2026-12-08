@@ -27,11 +27,21 @@ void Porta::abrir() {
     corpo_ = col::Id{};
 }
 
+void Porta::definirTextura(const Textura* textura, float unidadesPorRepeticao) {
+    textura_ = textura;
+    repeticao_ = unidadesPorRepeticao;
+}
+
 void Porta::desenhar(const Camera3D& /*cam*/, float /*alpha*/) const {
     if (fechada()) {
         Vector3 centro{pos_.x, altura_ * 0.5f, pos_.y};
-        DrawCube(centro, largura_, altura_, profundidade_, cor_);
-        DrawCubeWires(centro, largura_, altura_, profundidade_, LIGHTGRAY);
+        if (textura_ && textura_->valida()) {
+            desenharCaixaTexturizada(*textura_, centro, {largura_, altura_, profundidade_},
+                                     repeticao_, cor_);
+        } else {
+            DrawCube(centro, largura_, altura_, profundidade_, cor_);
+            DrawCubeWires(centro, largura_, altura_, profundidade_, LIGHTGRAY);
+        }
     } else {
         // vão aberto: faixa baixa no chão para marcar a passagem
         DrawCube(Vector3{pos_.x, 0.02f, pos_.y}, largura_, 0.04f, profundidade_,

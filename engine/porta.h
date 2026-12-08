@@ -1,4 +1,5 @@
 #pragma once
+#include "engine/billboard.h"
 #include "engine/entidade.h"
 
 namespace eng {
@@ -11,6 +12,10 @@ public:
     Porta(col::Vec2 pos, float largura, float profundidade, float altura, Color cor,
           col::Mascara camada);
 
+    // Textura opcional da folha fechada (a passagem aberta continua sendo a faixa no chão).
+    // `textura` precisa viver mais que a porta.
+    void definirTextura(const Textura* textura, float unidadesPorRepeticao = 2.0f);
+
     void fechar();
     void abrir();
     bool fechada() const { return corpo_.valido(); }
@@ -18,9 +23,11 @@ public:
     void desenhar(const Camera3D& cam, float alpha) const override;
 
 private:
-    float        largura_, profundidade_, altura_;
-    Color        cor_;
-    col::Mascara camada_;
+    float          largura_, profundidade_, altura_;
+    Color          cor_;
+    col::Mascara   camada_;
+    const Textura* textura_ = nullptr;
+    float          repeticao_ = 2.0f;
 };
 
 }  // namespace eng

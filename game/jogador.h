@@ -4,7 +4,7 @@
 namespace jogo {
 
 // O personagem controlado pelo jogador: WASD anda, o mouse mira, botão esquerdo atira,
-// botão direito corta com a catana, SHIFT dá o dash e ESPAÇO defende (parry).
+// botão direito corta com a katana (o corte também reflete tiros próximos), SHIFT dá o dash.
 class Jogador : public eng::Character {
 public:
     explicit Jogador(col::Vec2 pos);
@@ -15,9 +15,8 @@ public:
     void atualizar(float dt) override;
     void desenhar(const Camera3D& cam, float alpha) const override;
 
-    // Defesa: janela ativa e quanto da recarga ja passou (0..1; 1 = pronta).
-    bool  defendendo() const { return janelaParry_ > 0.0f; }
-    float prontidaParry() const;
+    // Quanto da recarga da katana ja passou (0..1; 1 = pronta).
+    float prontidaKatana() const;
     int   tirosRefletidos() const { return refletidos_; }
 
     // Dash: arranque rápido na direção em que anda (parado, na direção da mira).
@@ -32,21 +31,19 @@ protected:
 private:
     static Config criarConfig();
 
-    // Corta tudo o que está no arco (alcance e ângulo) na frente, sem atravessar parede.
-    // Devolve quantos inimigos acertou.
+    // Corta tudo o que está no arco (alcance e ângulo) na frente, sem atravessar parede,
+    // e reflete tiros inimigos próximos (fundido com o antigo parry).
+    // Devolve quantos inimigos acertou com o corte.
     int golpear(col::Vec2 direcao);
 
-    void tentarDefesa(col::Vec2 paraMira);
+    // Reflete todo tiro inimigo que esteja perto o bastante. Devolve quantos foram.
     int  refletirTirosProximos(col::Vec2 paraMira);
 
     col::Vec2     mira_;
     eng::ConfigTiro tiro_;
     float         recargaTiro_ = 0.0f;
 
-    float janelaParry_ = 0.0f;
-    float recargaParry_ = 0.0f;
-    float brilhoParry_ = 0.0f;   // anel dourado depois de refletir
-    int   refletidos_ = 0;
+    int   refletidos_ = 0;  // tiros refletidos pela katana
 
     float     dashTempo_ = 0.0f;  // quanto falta do arranque
     float     dashRecarga_ = 0.0f;

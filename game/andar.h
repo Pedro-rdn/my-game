@@ -2,6 +2,7 @@
 #include <random>
 #include <vector>
 
+#include "engine/billboard.h"
 #include "engine/cena.h"
 #include "engine/gerador_andar.h"
 #include "engine/porta.h"
@@ -29,6 +30,9 @@ public:
     // Constrói o andar em `cena` e devolve o jogador (na sala inicial).
     // A mesma (numero, semente) dá sempre o mesmo andar.
     Jogador* iniciar(eng::Cena& cena, int numero, unsigned semente);
+
+    // Libera as texturas do andar. Chame antes de fechar a janela (as texturas vivem na GPU).
+    void encerrar();
 
     // Passo fixo: ativa a sala em que o jogador entrou e libera a que ele limpou.
     void atualizar();
@@ -68,6 +72,9 @@ private:
     int                 ativa_ = -1;  // sala em combate, ou -1
     bool                concluido_ = false;
     std::mt19937        rng_;  // decide só o desenho do andar; o combate usa o da Cena
+
+    // Texturas do tema, compartilhadas por todos os blocos/portas deste andar.
+    eng::Textura texturaParede_, texturaChao_, texturaPorta_;
 };
 
 }  // namespace jogo

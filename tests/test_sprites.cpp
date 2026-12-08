@@ -12,6 +12,7 @@
 #include "engine/animador.h"
 #include "engine/pixelart.h"
 #include "game/arte_personagem.h"
+#include "game/arte_prisao.h"
 
 using namespace eng;
 using namespace jogo;
@@ -298,6 +299,56 @@ static void teste_atlas() {
     VERIFICAR(achou);
 }
 
+static bool iguais(const Bitmap& a, const Bitmap& b) {
+    return a.largura == b.largura && a.altura == b.altura && a.pixels == b.pixels;
+}
+
+static int brilho(Rgba c) { return c.r + c.g + c.b; }
+
+static void teste_texturas_prisao() {
+    std::printf("prisao: texturas de parede, chao e porta\n");
+    struct Caso {
+        const char* nome;
+        Bitmap (*gerar)(unsigned);
+    };
+    const Caso casos[] = {
+        {"parede", texturaParedePrisao},
+        {"chao", texturaChaoPrisao},
+        {"porta", texturaPortaPrisao},
+    };
+    std::set<std::string> assinaturas;
+    for (const Caso& c : casos) {
+        const Bitmap a = c.gerar(7);
+        VERIFICAR(a.largura == kTamanhoTextura && a.altura == kTamanhoTextura);
+        VERIFICAR(a.pixels.size() == static_cast<size_t>(kTamanhoTextura) * kTamanhoTextura);
+
+        std::set<std::string> cores;
+        std::string assinatura;
+        for (const Rgba& px : a.pixels) {
+            VERIFICAR(px.a == 255);  // textura opaca: cobre a parede inteira
+            cores.insert(std::string{static_cast<char>(px.r), static_cast<char>(px.g),
+                                     static_cast<char>(px.b)});
+            assinatura += static_cast<char>(px.r ^ px.g ^ px.b);
+        }
+        VERIFICAR(cores.size() >= 12);  // variação suficiente para não parecer chapada
+        assinaturas.insert(assinatura);
+
+        // determinística e sensível à semente
+        VERIFICAR(iguais(c.gerar(7), a));
+        VERIFICAR(!iguais(c.gerar(8), a));
+    }
+    VERIFICAR(assinaturas.size() == 3);  // parede, chão e porta são diferentes entre si
+
+    // A estrutura aparece onde deveria: argamassa escura na parede e no chão,
+    // barra de ferro clara na porta.
+    const Bitmap parede = texturaParedePrisao(1);
+    VERIFICAR(brilho(parede.pegar(0, 5)) < brilho(parede.pegar(5, 5)));
+    const Bitmap chao = texturaChaoPrisao(1);
+    VERIFICAR(brilho(chao.pegar(0, 5)) < brilho(chao.pegar(5, 5)));
+    const Bitmap porta = texturaPortaPrisao(1);
+    VERIFICAR(brilho(porta.pegar(3, 12)) > brilho(porta.pegar(7, 12)));
+}
+
 // Salva o atlas (ampliado, com grade) para olhar a arte: PREVIEW_PPM=arquivo.ppm
 static void salvarPreview(const char* arquivo) {
     const EstiloPersonagem estilos[] = {estiloJogador(), estiloBandido(), estiloBrutamontes(),
@@ -341,6 +392,7 @@ int main() {
     teste_paleta_e_bitmap();
     teste_arte();
     teste_atlas();
+    teste_texturas_prisao();
     if (const char* p = std::getenv("PREVIEW_PPM")) salvarPreview(p);
     std::printf("\n%d verificacoes, %d falhas\n", g_total, g_falhas);
     return g_falhas == 0 ? 0 : 1;

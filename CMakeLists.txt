@@ -91,7 +91,7 @@ if(COMPILAR_TESTES)
   add_test(NAME gerador COMMAND teste_gerador)
 
   # animação e arte dos sprites (não usa o raylib)
-  add_executable(teste_sprites tests/test_sprites.cpp game/arte_personagem.cpp)
+  add_executable(teste_sprites tests/test_sprites.cpp game/arte_personagem.cpp game/arte_prisao.cpp)
   target_link_libraries(teste_sprites PRIVATE engine_sprites)
   ativar_avisos(teste_sprites)
   add_test(NAME sprites COMMAND teste_sprites)

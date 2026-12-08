@@ -10,6 +10,8 @@
 #include <set>
 #include <vector>
 
+#include "rlgl.h"
+
 #include "engine/aplicacao.h"
 #include "engine/bloco.h"
 #include "engine/cena.h"
@@ -402,10 +404,10 @@ static eng::Projetil* tiroInimigo(Mundo& m, col::Vec2 de, col::Vec2 para, float 
     return p;
 }
 
-static void apertarDefesa() { stub::toques[KEY_SPACE] = true; }
+static void apertarGolpe() { stub::mouse[MOUSE_BUTTON_RIGHT] = true; }
 
-static void teste_parry() {
-    std::printf("parry: reflete o tiro que esta perto e machuca quem atirou\n");
+static void teste_katana_reflete_tiro_proximo() {
+    std::printf("katana: o golpe reflete o tiro proximo e machuca quem atirou\n");
     comecar();
     Mundo m;
     m.j->teletransportar(col::Vec2{0, 0});
@@ -419,10 +421,9 @@ static void teste_parry() {
     tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 10.0f);
     rodar(m, 8);  // chega perto (~1,7 de distancia, dentro do raio de 1,9) mas ainda nao bateu
     VERIFICAR(perto(m.j->vida(), vida));
-    apertarDefesa();
+    apertarGolpe();
     rodar(m, 1);
     VERIFICAR(m.j->tirosRefletidos() == 1);
-    VERIFICAR(m.j->defendendo());
     float refletidoDano = 0.0f;
     m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) {
         VERIFICAR(p.refletido());
@@ -436,162 +437,75 @@ static void teste_parry() {
     VERIFICAR(m.cena.contar<eng::Projetil>() == 0);            // o tiro sumiu ao acertar
 }
 
-static void teste_parry_longe_ou_fora_de_hora() {
-    std::printf("parry: longe demais, cedo demais ou em recarga nao funciona\n");
-    // 1) tiro longe quando aperta: nao reflete e o tiro acerta
-    {
-        comecar();
-        Mundo m;
-        m.j->teletransportar(col::Vec2{0, 0});
-        rodar(m, 2);
-        const float vida = m.j->vida();
-        tiroInimigo(m, col::Vec2{8, 0}, col::Vec2{0, 0});
-        apertarDefesa();
-        rodar(m, 1);
-        VERIFICAR(m.j->tirosRefletidos() == 0);
-        rodar(m, 60);
-        VERIFICAR(m.j->vida() < vida);
-    }
-    // 2) apertou cedo: a janela (0,2 s) acaba antes do tiro chegar
-    {
-        comecar();
-        Mundo m;
-        m.j->teletransportar(col::Vec2{0, 0});
-        rodar(m, 2);
-        const float vida = m.j->vida();
-        apertarDefesa();
-        rodar(m, 1);
-        rodar(m, 20);  // janela acabou
-        VERIFICAR(!m.j->defendendo());
-        tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0});
-        rodar(m, 40);
-        VERIFICAR(m.j->tirosRefletidos() == 0 && m.j->vida() < vida);
-    }
-    // 3) errou e apertou de novo logo: recarga segura a segunda defesa
-    {
-        comecar();
-        Mundo m;
-        m.j->teletransportar(col::Vec2{0, 0});
-        rodar(m, 2);
-        apertarDefesa();
-        rodar(m, 1);
-        VERIFICAR(m.j->prontidaParry() < 0.5f);
-        rodar(m, 20);                // janela acabou, recarga ainda nao
-        const float vida = m.j->vida();
-        tiroInimigo(m, col::Vec2{2.5f, 0}, col::Vec2{0, 0});
-        apertarDefesa();
-        rodar(m, 1);
-        VERIFICAR(!m.j->defendendo() && m.j->tirosRefletidos() == 0);
-        rodar(m, 30);
-        VERIFICAR(m.j->vida() < vida);
-        // depois da recarga volta a funcionar
-        rodar(m, 70);
-        VERIFICAR(perto(m.j->prontidaParry(), 1.0f));
-        apertarDefesa();
-        rodar(m, 1);
-        VERIFICAR(m.j->defendendo());
-    }
-}
-
-static void teste_parry_janela_inteira() {
-    std::printf("parry: tiro que chega durante a janela tambem e refletido\n");
+static void teste_katana_tiro_longe_nao_reflete() {
+    std::printf("katana: tiro longe nao e refletido e acerta o jogador\n");
     comecar();
     Mundo m;
     m.j->teletransportar(col::Vec2{0, 0});
     rodar(m, 2);
-    m.j->definirMira(col::Vec2{0, -8});
-    apertarDefesa();
+    const float vida = m.j->vida();
+    tiroInimigo(m, col::Vec2{8, 0}, col::Vec2{0, 0});
+    apertarGolpe();
     rodar(m, 1);
-    tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 10.0f);  // entra no raio uns 6 quadros depois
-    rodar(m, 9);  // ainda dentro da janela (12 quadros)
-    VERIFICAR(m.j->tirosRefletidos() == 1);
-    m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) { VERIFICAR(p.direcao().y < -0.99f); });
+    VERIFICAR(m.j->tirosRefletidos() == 0);
+    rodar(m, 60);
+    VERIFICAR(m.j->vida() < vida);
 }
 
-static void teste_parry_sem_mira_volta_por_onde_veio() {
-    std::printf("parry: com o mouse em cima do jogador o tiro volta por onde veio\n");
-    comecar();
-    Mundo m;
-    m.j->teletransportar(col::Vec2{0, 0});
-    rodar(m, 2);
-    m.j->definirMira(col::Vec2{0, 0});
-    tiroInimigo(m, col::Vec2{0, 3.0f}, col::Vec2{0, 0});
-    rodar(m, 8);
-    apertarDefesa();
-    rodar(m, 1);
-    VERIFICAR(m.j->tirosRefletidos() == 1);
-    m.cena.paraCada<eng::Projetil>([&](eng::Projetil& p) { VERIFICAR(p.direcao().y > 0.99f); });
-}
-
-static void teste_parry_so_tiros_inimigos() {
-    std::printf("parry: nao reflete tiro proprio nem o mesmo tiro duas vezes; morto nao defende\n");
+static void teste_katana_tiro_proprio_nao_reflete() {
+    std::printf("katana: nao reflete tiro proprio nem o mesmo tiro duas vezes; morto nao corta\n");
     comecar();
     Mundo m;
     m.j->teletransportar(col::Vec2{0, 0});
     rodar(m, 2);
     m.j->definirMira(col::Vec2{6, 0});
-    // tiro do proprio jogador (nao acerta o jogador) perto dele
+    // tiro do proprio jogador (mascara de inimigo, nao acerta o jogador) perto dele
     eng::ConfigTiro t;
     t.velocidade = 2.0f;
     t.mascaraImpacto = jogo::camada::PAREDE | jogo::camada::INIMIGO;
     auto* meu = m.cena.criar<eng::Projetil>(col::Vec2{1.0f, 0}, col::Vec2{1, 0}, t);
     rodar(m, 1);
-    apertarDefesa();
+    apertarGolpe();
     rodar(m, 3);
     VERIFICAR(m.j->tirosRefletidos() == 0 && !meu->refletido());
 
-    // o mesmo tiro inimigo so e refletido uma vez, mesmo com a janela aberta
+    // o mesmo tiro inimigo so e refletido uma vez
     rodar(m, 30);
     auto* inimigo = tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 4.0f);
     VERIFICAR(inimigo != nullptr);
     rodar(m, 30);
-    apertarDefesa();
+    apertarGolpe();
     rodar(m, 1);
     const int antes = m.j->tirosRefletidos();
     VERIFICAR(antes == 1);
     rodar(m, 5);
     VERIFICAR(m.j->tirosRefletidos() == antes);
 
-    // jogador morto nao defende
+    // jogador morto nao reflete
     comecar();
     Mundo n;
     n.j->receberDano(1000.0f, col::Vec2{});
     rodar(n, 2);
-    apertarDefesa();
+    apertarGolpe();
     rodar(n, 2);
-    VERIFICAR(!n.j->defendendo());
+    VERIFICAR(n.j->tirosRefletidos() == 0);
 }
 
-static void teste_parry_acerto_recarrega() {
-    std::printf("parry: acertar devolve a recarga (da para defender de novo logo)\n");
+static void teste_katana_sem_mira_nao_golpea() {
+    std::printf("katana: sem mira (mouse em cima) nao golpeia e nao reflete\n");
     comecar();
     Mundo m;
     m.j->teletransportar(col::Vec2{0, 0});
     rodar(m, 2);
-    m.j->definirMira(col::Vec2{-8, 0});
-    tiroInimigo(m, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 8.0f);
-    apertarDefesa();
+    const float vida = m.j->vida();
+    m.j->definirMira(col::Vec2{0, 0});  // mouse em cima do jogador: sem mira
+    tiroInimigo(m, col::Vec2{0, 3.0f}, col::Vec2{0, 0});
+    rodar(m, 8);
+    apertarGolpe();
     rodar(m, 1);
-    VERIFICAR(m.j->defendendo());
-    rodar(m, 40);
-    VERIFICAR(m.j->tirosRefletidos() == 1);
-    VERIFICAR(m.j->prontidaParry() > 0.7f);  // acertou: recarga curta (0,15 s) e ja passou
-    apertarDefesa();
-    rodar(m, 1);
-    VERIFICAR(m.j->defendendo());  // nova defesa imediata
-
-    // o botao direito e da catana: nao defende
-    comecar();
-    Mundo n;
-    n.j->teletransportar(col::Vec2{0, 0});
-    rodar(n, 2);
-    n.j->definirMira(col::Vec2{-8, 0});
-    tiroInimigo(n, col::Vec2{3.0f, 0}, col::Vec2{0, 0}, 1.0f, 8.0f);
-    stub::mouse[MOUSE_BUTTON_RIGHT] = true;
-    rodar(n, 40);
-    VERIFICAR(n.j->tirosRefletidos() == 0);
-    VERIFICAR(n.j->vida() < n.j->vidaMaxima());  // o tiro acertou mesmo
-    limparEntrada();
+    VERIFICAR(m.j->tirosRefletidos() == 0);  // nao houve golpe
+    rodar(m, 30);
+    VERIFICAR(m.j->vida() < vida);           // o tiro acerta
 }
 
 static void teste_arma_do_jogador() {
@@ -895,12 +809,109 @@ static void teste_desenho() {
     Camera3D cam{};
     cam.position = {0, 14, 10};
     stub::chamadasDeDesenho = 0;
+    stub::verticesDesenhados = 0;
     m.andar.desenharChao();
+    VERIFICAR(stub::verticesDesenhados == 24 * static_cast<long>(m.andar.salas().size()));  // chão texturizado
     m.cena.desenhar(cam, 0.5f);
     m.cena.desenharHud(cam);
     m.cena.desenharColisoes();
     m.andar.desenharMinimapa(1260, 20);
     VERIFICAR(stub::chamadasDeDesenho > 30);
+}
+
+static void teste_desenho_texturizado() {
+    std::printf("desenho: bloco e porta com textura\n");
+    comecar();
+    eng::Bitmap bmp(8, 8);
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 8; ++x)
+            bmp.colocar(x, y, eng::Rgba{static_cast<std::uint8_t>(x * 20),
+                                       static_cast<std::uint8_t>(y * 20), 90, 255});
+    eng::Textura tex = eng::criarTexturaDeBitmap(bmp);
+    VERIFICAR(stub::texturasVivas == 1);
+    {
+        eng::Cena cena(1);
+        eng::Bloco* b = cena.criar<eng::Bloco>(col::Vec2{0, 0}, 2.0f, 2.0f, 2.0f, WHITE, 1u);
+        cena.atualizar(0.0f);  // a entidade criada entra na cena
+        Camera3D cam{};
+        stub::verticesDesenhados = 0;
+        cena.desenhar(cam, 0.0f);  // sem textura: cubo colorido
+        VERIFICAR(stub::verticesDesenhados == 0);
+
+        b->definirTextura(&tex, 2.0f);
+        stub::verticesDesenhados = 0;
+        cena.desenhar(cam, 0.0f);
+        VERIFICAR(stub::verticesDesenhados == 24);  // 6 faces x 4 vértices
+
+        eng::Porta* p = cena.criar<eng::Porta>(col::Vec2{5, 0}, 4.0f, 2.0f, 2.5f, WHITE, 1u);
+        p->definirTextura(&tex, 2.0f);
+        p->fechar();
+        stub::verticesDesenhados = 0;
+        p->desenhar(cam, 0.0f);
+        VERIFICAR(stub::verticesDesenhados == 24);
+        p->abrir();
+        stub::verticesDesenhados = 0;
+        p->desenhar(cam, 0.0f);
+        VERIFICAR(stub::verticesDesenhados == 0);  // aberta: só a faixa no chão
+    }
+    VERIFICAR(stub::texturasVivas == 1);  // a cena não é dona da textura
+}
+
+static float ponto3(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static Vector3 menos3(Vector3 a, Vector3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
+static Vector3 cruz3(Vector3 a, Vector3 b) {
+    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
+static void teste_caixa_texturizada() {
+    std::printf("desenho: caixa texturizada tem as 6 faces viradas para fora\n");
+    comecar();
+    eng::Bitmap bmp(4, 4);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 4; ++x) bmp.colocar(x, y, eng::Rgba{40, 60, 80, 255});
+    eng::Textura tex = eng::criarTexturaDeBitmap(bmp);
+
+    const Vector3 centro{2.0f, 1.0f, -3.0f};
+    const Vector3 tamanho{4.0f, 2.0f, 6.0f};
+    eng::desenharCaixaTexturizada(tex, centro, tamanho, 2.0f);
+    VERIFICAR(stub::nVerticesRlgl == 24);  // 6 faces x 4 vértices
+
+    for (int f = 0; f < 6; ++f) {
+        const Vector3 a = stub::verticesRlgl[f * 4 + 0];
+        const Vector3 b = stub::verticesRlgl[f * 4 + 1];
+        const Vector3 c = stub::verticesRlgl[f * 4 + 2];
+        const Vector3 d = stub::verticesRlgl[f * 4 + 3];
+        const Vector3 normal = cruz3(menos3(b, a), menos3(c, a));
+        const Vector3 meioDaFace{(a.x + b.x + c.x + d.x) * 0.25f - centro.x,
+                                 (a.y + b.y + c.y + d.y) * 0.25f - centro.y,
+                                 (a.z + b.z + c.z + d.z) * 0.25f - centro.z};
+        // Sentido anti-horário visto de fora: a normal aponta para fora da caixa
+        // (o raylib usa backface culling, uma face invertida some).
+        VERIFICAR(ponto3(normal, meioDaFace) > 0.0f);
+
+        // A textura cobre a face toda: as coordenadas de textura variam nos dois eixos.
+        float minU = stub::texcoordsRlgl[f * 4].x, maxU = minU;
+        float minV = stub::texcoordsRlgl[f * 4].y, maxV = minV;
+        for (int k = 1; k < 4; ++k) {
+            const Vector2 uv = stub::texcoordsRlgl[f * 4 + k];
+            minU = std::min(minU, uv.x); maxU = std::max(maxU, uv.x);
+            minV = std::min(minV, uv.y); maxV = std::max(maxV, uv.y);
+        }
+        VERIFICAR(maxU - minU > 1e-4f);
+        VERIFICAR(maxV - minV > 1e-4f);
+    }
+}
+
+static void teste_texturas_do_andar() {
+    std::printf("andar: texturas do tema e liberacao antes da janela\n");
+    comecar();
+    {
+        Mundo m;
+        VERIFICAR(stub::texturasVivas >= 4);  // parede, chão, porta e jogador
+        m.andar.encerrar();
+        VERIFICAR(stub::texturasVivas == 1);  // só a textura do jogador
+    }
+    VERIFICAR(stub::texturasVivas == 0);
 }
 
 // ------------------------------------------------------------------- andares
@@ -1350,12 +1361,10 @@ int main() {
     teste_sprite_ignora_a_mira();
     teste_sprite_parado_na_parede();
     teste_sprite_dos_inimigos();
-    teste_parry();
-    teste_parry_longe_ou_fora_de_hora();
-    teste_parry_janela_inteira();
-    teste_parry_sem_mira_volta_por_onde_veio();
-    teste_parry_so_tiros_inimigos();
-    teste_parry_acerto_recarrega();
+    teste_katana_reflete_tiro_proximo();
+    teste_katana_tiro_longe_nao_reflete();
+    teste_katana_tiro_proprio_nao_reflete();
+    teste_katana_sem_mira_nao_golpea();
     teste_dash();
     teste_dash_nao_atravessa_parede();
     teste_catana();
@@ -1369,6 +1378,9 @@ int main() {
     teste_inimigos_nao_se_sobrepoem();
     teste_eventos_de_contato();
     teste_desenho();
+    teste_desenho_texturizado();
+    teste_caixa_texturizada();
+    teste_texturas_do_andar();
     teste_estrutura_do_andar();
     teste_determinismo_do_andar();
     teste_alcance_das_salas();

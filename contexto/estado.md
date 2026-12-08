@@ -1,13 +1,16 @@
 # Estado atual
 
 Último commit conhecido: 93de83d (dash). Testes: `jogo` ~33,9 mil verificações, `colisao` 95,
-`gerador` ~369 mil, `sprites` ~19,5 mil, `separacao` OK. Catana + arma (as duas juntas: esquerdo
+`gerador` ~369 mil, `sprites` ~22,6 mil, `separacao` OK. Catana + arma (as duas juntas: esquerdo
 atira, direito corta) no novo rumo do jogo - anti-herói, cadeia, bullet hell, roguelike.
+Tema prisão em andamento (não commitado): texturas procedurais de parede, chão e porta
+(`game/arte_prisao.*`), blocos/portas texturizados e chão texturizado.
 
 ## Pronto
 Colisão completa · Entidade/Cena/Character · Jogador e Inimigo (3 tipos) · andares procedurais com
-portas, chefe, minimapa e dificuldade crescente · sprites por direção com passos · parry com anel e HUD
-· dash com recarga, rastro e barra no HUD · arma de fogo e catana (golpe em arco, dano, empurrão).
+portas, chefe, minimapa e dificuldade crescente · sprites por direção com passos
+· dash com recarga, rastro e barra no HUD · arma de fogo e catana (golpe em arco que reflete tiros
+próximos, dano, empurrão) · tema prisão (paredes de tijolo, chão de ladrilho e portas de grade texturizados).
 
 ## Limitações conhecidas
 - Visual real (raylib) nunca verificado pelo Claude; só lógica e o atlas ampliado (`docs/sprites.png`).

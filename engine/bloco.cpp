@@ -20,8 +20,18 @@ void Bloco::aoEntrar() {
     corpo_ = criarCorpo(c);
 }
 
+void Bloco::definirTextura(const Textura* textura, float unidadesPorRepeticao) {
+    textura_ = textura;
+    repeticao_ = unidadesPorRepeticao;
+}
+
 void Bloco::desenhar(const Camera3D& /*cam*/, float /*alpha*/) const {
     Vector3 centro{pos_.x, altura_ * 0.5f, pos_.y};
+    if (textura_ && textura_->valida()) {
+        desenharCaixaTexturizada(*textura_, centro, {largura_, altura_, profundidade_}, repeticao_,
+                                 cor_);
+        return;
+    }
     DrawCube(centro, largura_, altura_, profundidade_, cor_);
     DrawCubeWires(centro, largura_, altura_, profundidade_, LIGHTGRAY);
 }

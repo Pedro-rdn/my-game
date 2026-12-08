@@ -17,6 +17,8 @@
 - `engine/animador.*` + `engine/pixelart.*` (`engine_sprites`): vista/quadro pelo deslocamento real;
   bitmap RGBA, paleta, desenho por texto.
 - `game/arte_personagem.*`: arte 16x16 por código (também sem raylib).
+- `game/arte_prisao.*`: texturas 32x32 do tema prisão (parede de tijolo, chão de ladrilho, porta de
+  grades) por código, sem emenda entre repetições (também sem raylib).
 
 ## Framework com raylib (`engine`)
 - `Entidade` (base), `Cena` (dona das entidades e da colisão; criar/destruir seguro durante o update;
@@ -25,15 +27,18 @@
   sombra, barra de vida, `atirar`. Anima pelo deslocamento **real** (`andou_`, acumulado só em `andar()`;
   empurrão de dano não anima). `Config::atlas` (Bitmap 3x3) liga a arte; sem atlas usa o boneco placeholder.
 - `Projetil` (varredura, não atravessa parede; `refletir()` devolve o tiro uma vez), `Bloco`, `Porta`
-  (fecha/abre criando/removendo o corpo), `Camera3DInclinada`, `Billboard` (+ `Textura` RAII move-only),
-  `aplicacao` (`eng::Jogo`, `executar`, passo fixo com interpolação).
+  (fecha/abre criando/removendo o corpo), `Camera3DInclinada`, `Billboard` (+ `Textura` RAII move-only e
+  `desenharCaixaTexturizada`: cubo com a textura repetida, não esticada), `aplicacao` (`eng::Jogo`,
+  `executar`, passo fixo com interpolação). `Bloco` e `Porta` aceitam uma textura opcional (quem cria a
+  entidade é dono dela).
 
 ## Jogo (`game`)
 - `Jogador : Character`: WASD, mira com mouse, arma (tiro, botão esquerdo), catana (golpe em
-  arco, botão direito), parry (ESPAÇO) e dash (SHIFT).
+  arco que também reflete tiros próximos, botão direito) e dash (SHIFT).
 - `Inimigo : Character`: IA com linha de visão; `ConfigInimigo` (dados) + `bandido()/brutamontes()/chefe()`.
 - `Andar`: constrói salas (paredes com vão, portas, modelos de obstáculos `kModelos`, espelhados),
   tranca ao entrar, spawna inimigos a ≥ 6,5 do jogador, abre ao limpar, chefe na sala final, minimapa.
+  Gera as texturas do tema uma vez por andar (compartilhadas) e as libera em `encerrar()`.
 - `MeuJogo : eng::Jogo`: andares, `E` desce, `R` reinicia, `F1` debug, HUD.
 - Números de balanceamento: `game/config_jogo.h` (incl. `CATANA_*`, `PARRY_*` e `DASH_*`).
 

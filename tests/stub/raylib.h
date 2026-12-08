@@ -90,5 +90,6 @@ extern int  janelaAberta;
 extern long quadros;              // EndDrawing chamados
 extern long maxQuadros;           // WindowShouldClose vira true depois disso
 extern long chamadasDeDesenho;
+extern long verticesDesenhados;   // rlVertex3f chamados (desenho texturizado)
 void reiniciar();
 }

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "engine/bloco.h"
+#include "game/arte_prisao.h"
 #include "game/config_jogo.h"
 #include "game/inimigo.h"
 #include "game/jogador.h"
@@ -41,10 +42,6 @@ const col::Vec2 kSpawnsLocais[] = {
     {-8, 0},  {8, 0},  {-4, -6}, {4, 6}, {-4, 6},  {4, -6},
 };
 
-const Color kCorParede{70, 74, 84, 255};
-const Color kCorPorta{150, 50, 50, 255};
-const Color kCorObstaculo{120, 124, 134, 255};
-
 // Gaveta com as medidas de uma parede: centro, largura (X) e profundidade (Z).
 struct Parede {
     col::Vec2 centro;
@@ -78,6 +75,11 @@ Jogador* Andar::iniciar(eng::Cena& cena, int numero, unsigned semente) {
     rng_.seed(mistura);
     layout_ = eng::gerarAndar(quantidadeDeSalas(numero), mistura);
 
+    // Tema prisão: texturas geradas por código, uma vez por andar e compartilhadas.
+    texturaParede_ = eng::criarTexturaDeBitmap(texturaParedePrisao(mistura));
+    texturaChao_ = eng::criarTexturaDeBitmap(texturaChaoPrisao(mistura + 1));
+    texturaPorta_ = eng::criarTexturaDeBitmap(texturaPortaPrisao(mistura + 2));
+
     salas_.assign(layout_.salas.size(), Sala{});
     for (std::size_t i = 0; i < salas_.size(); ++i) {
         salas_[i].layout = layout_.salas[i];
@@ -97,7 +99,8 @@ Jogador* Andar::iniciar(eng::Cena& cena, int numero, unsigned semente) {
             eng::Porta* p = cena.criar<eng::Porta>(
                 pos, horizontal ? cfg::PAREDE_ESPESSURA : cfg::PORTA_LARGURA,
                 horizontal ? cfg::PORTA_LARGURA : cfg::PAREDE_ESPESSURA, cfg::PAREDE_ALTURA,
-                kCorPorta, camada::PAREDE);
+                WHITE, camada::PAREDE);
+            p->definirTextura(&texturaPorta_, 2.0f);
             salas_[i].portas[lado] = p;
             salas_[static_cast<std::size_t>(j)].portas[eng::ladoOposto(lado)] = p;
         }
@@ -142,8 +145,9 @@ void Andar::construirParedes(int i) {
             partes.push_back({centro, corrE ? comprimento : esp, corrE ? esp : comprimento});
         }
         for (const Parede& p : partes) {
-            cena_->criar<eng::Bloco>(p.centro, p.largura, p.profundidade, cfg::PAREDE_ALTURA,
-                                     kCorParede, camada::PAREDE);
+            eng::Bloco* b = cena_->criar<eng::Bloco>(p.centro, p.largura, p.profundidade,
+                                                    cfg::PAREDE_ALTURA, WHITE, camada::PAREDE);
+            b->definirTextura(&texturaParede_, 2.0f);
         }
     }
 }
@@ -157,8 +161,10 @@ void Andar::construirObstaculos(int i) {
     const float sz = (rng_() % 2) ? 1.0f : -1.0f;
     for (int k = 0; k < m.n; ++k) {
         const Obstaculo& o = m.obs[k];
-        cena_->criar<eng::Bloco>(s.centro + col::Vec2{o.x * sx, o.z * sz}, o.largura, o.profundidade,
-                                 o.altura, kCorObstaculo, camada::PAREDE);
+        eng::Bloco* b = cena_->criar<eng::Bloco>(s.centro + col::Vec2{o.x * sx, o.z * sz},
+                                                 o.largura, o.profundidade, o.altura,
+                                                 Color{170, 180, 170, 255}, camada::PAREDE);
+        b->definirTextura(&texturaParede_, 1.5f);  // pedra mais graúda nos obstáculos
     }
 }
 
@@ -272,11 +278,26 @@ void Andar::limpar(int i) {
 // ------------------------------------------------------------------------ desenho
 void Andar::desenharChao() const {
     for (const Sala& s : salas_) {
-        Color cor{40, 44, 52, 255};
-        if (s.layout.tipo == eng::TipoSala::Inicio) cor = Color{44, 54, 70, 255};
-        if (s.layout.tipo == eng::TipoSala::Final) cor = Color{66, 42, 46, 255};
-        DrawPlane(Vector3{s.centro.x, 0.0f, s.centro.y}, Vector2{cfg::SALA_LARGURA, cfg::SALA_PROFUNDIDADE}, cor);
+        Color cor = WHITE;
+        if (s.layout.tipo == eng::TipoSala::Inicio) cor = Color{200, 215, 240, 255};
+        if (s.layout.tipo == eng::TipoSala::Final) cor = Color{240, 200, 200, 255};
+        if (texturaChao_.valida()) {
+            // Caixa fininha com o topo em y = 0, texturizada como o resto do chão.
+            eng::desenharCaixaTexturizada(texturaChao_,
+                                         Vector3{s.centro.x, -0.05f, s.centro.y},
+                                         Vector3{cfg::SALA_LARGURA, 0.1f, cfg::SALA_PROFUNDIDADE},
+                                         2.0f, cor);
+        } else {
+            DrawPlane(Vector3{s.centro.x, 0.0f, s.centro.y},
+                      Vector2{cfg::SALA_LARGURA, cfg::SALA_PROFUNDIDADE}, cor);
+        }
     }
+}
+
+void Andar::encerrar() {
+    texturaParede_ = eng::Textura();
+    texturaChao_ = eng::Textura();
+    texturaPorta_ = eng::Textura();
 }
 
 bool Andar::revelada(int i) const {

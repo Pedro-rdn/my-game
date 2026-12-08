@@ -1,5 +1,7 @@
 #include "engine/billboard.h"
 
+#include "rlgl.h"
+
 namespace eng {
 
 void Billboard::desenhar(const Camera3D& cam, Vector3 pos, Color tint) const {
@@ -42,6 +44,59 @@ Textura criarTexturaPlaceholder(Color corpo) {
     UnloadImage(img);
     SetTextureFilter(t, TEXTURE_FILTER_POINT);      // pixel art nítido
     return Textura(t);
+}
+
+void desenharCaixaTexturizada(const Textura& textura, Vector3 centro, Vector3 tamanho,
+                             float unidadesPorRepeticao, Color tinta) {
+    if (!textura.valida() || unidadesPorRepeticao <= 0.0f) return;
+
+    const float hx = tamanho.x * 0.5f, hy = tamanho.y * 0.5f, hz = tamanho.z * 0.5f;
+    const float rep = unidadesPorRepeticao;
+
+    rlSetTexture(textura.get().id);
+    rlBegin(RL_QUADS);
+    rlColor4ub(tinta.r, tinta.g, tinta.b, tinta.a);
+
+    auto vertice = [rep](Vector3 p, float u, float v) {
+        rlTexCoord2f(u / rep, v / rep);
+        rlVertex3f(p.x, p.y, p.z);
+    };
+
+    // +X e -X (plano ZY), em sentido anti-horário visto de fora (o raylib usa culling)
+    vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.z + hz, centro.y - hy);
+    vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.z - hz, centro.y - hy);
+    vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.z - hz, centro.y + hy);
+    vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.z + hz, centro.y + hy);
+
+    vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.z - hz, centro.y - hy);
+    vertice({centro.x - hx, centro.y - hy, centro.z + hz}, centro.z + hz, centro.y - hy);
+    vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.z + hz, centro.y + hy);
+    vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.z - hz, centro.y + hy);
+
+    // +Z e -Z (plano XY)
+    vertice({centro.x - hx, centro.y - hy, centro.z + hz}, centro.x - hx, centro.y - hy);
+    vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.x + hx, centro.y - hy);
+    vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.x + hx, centro.y + hy);
+    vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.x - hx, centro.y + hy);
+
+    vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.x + hx, centro.y - hy);
+    vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.x - hx, centro.y - hy);
+    vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.x - hx, centro.y + hy);
+    vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.x + hx, centro.y + hy);
+
+    // +Y e -Y (plano XZ)
+    vertice({centro.x - hx, centro.y + hy, centro.z + hz}, centro.x - hx, centro.z + hz);
+    vertice({centro.x + hx, centro.y + hy, centro.z + hz}, centro.x + hx, centro.z + hz);
+    vertice({centro.x + hx, centro.y + hy, centro.z - hz}, centro.x + hx, centro.z - hz);
+    vertice({centro.x - hx, centro.y + hy, centro.z - hz}, centro.x - hx, centro.z - hz);
+
+    vertice({centro.x - hx, centro.y - hy, centro.z - hz}, centro.x - hx, centro.z - hz);
+    vertice({centro.x + hx, centro.y - hy, centro.z - hz}, centro.x + hx, centro.z - hz);
+    vertice({centro.x + hx, centro.y - hy, centro.z + hz}, centro.x + hx, centro.z + hz);
+    vertice({centro.x - hx, centro.y - hy, centro.z + hz}, centro.x - hx, centro.z + hz);
+
+    rlEnd();
+    rlSetTexture(0);
 }
 
 }  // namespace eng

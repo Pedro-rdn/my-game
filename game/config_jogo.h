@@ -31,19 +31,16 @@ constexpr float ARMA_DANO         = 1.0f;
 constexpr float ARMA_ALCANCE      = 40.0f;
 constexpr float ARMA_ESPALHAMENTO = 0.04f;  // radianos de imprecisão para cada lado
 
-// Catana do jogador: golpe em arco na frente (botão direito, para onde o mouse aponta)
-constexpr float CATANA_DANO     = 3.0f;
-constexpr float CATANA_ALCANCE  = 2.2f;   // do centro do jogador até o inimigo
-constexpr float CATANA_ARCO     = 2.0f;   // abertura total do golpe (radianos, ~115 graus)
-constexpr float CATANA_CADENCIA = 0.35f;  // segundos entre golpes
-constexpr float CATANA_VISUAL   = 0.12f;  // quanto tempo o corte fica desenhado
-// Defesa (parry): aperte ESPACO ou o botao direito do mouse quando o tiro estiver perto.
-constexpr float PARRY_RAIO         = 1.9f;   // distancia do centro do jogador que conta como "perto"
-constexpr float PARRY_JANELA       = 0.2f;   // segundos em que a defesa fica ativa
-constexpr float PARRY_RECARGA      = 0.8f;   // espera depois de apertar (errar custa caro)
-constexpr float PARRY_RECARGA_ACERTO = 0.15f; // acertou: recarga quase some
-constexpr float PARRY_MULT_DANO    = 2.0f;   // o tiro devolvido machuca mais
-constexpr float PARRY_MULT_VEL     = 1.3f;
+// Catana do jogador: golpe em arco na frente (botão direito, para onde o mouse aponta).
+// O golpe também reflete tiros inimigos próximos (o antigo parry fundido na katana).
+constexpr float CATANA_DANO          = 3.0f;
+constexpr float CATANA_ALCANCE       = 2.2f;   // do centro do jogador até o inimigo
+constexpr float CATANA_ARCO          = 2.0f;   // abertura total do golpe (radianos, ~115 graus)
+constexpr float CATANA_CADENCIA      = 0.35f;  // segundos entre golpes
+constexpr float CATANA_VISUAL        = 0.12f;  // quanto tempo o corte fica desenhado
+constexpr float CATANA_REFLETIR_RAIO = 1.9f;   // distancia do centro que conta como "perto" pra refletir tiro
+constexpr float CATANA_REFLETIR_MULT_DANO = 2.0f;  // o tiro devolvido machuca mais
+constexpr float CATANA_REFLETIR_MULT_VEL  = 1.3f;
 
 // Salas. O interior de uma sala vai de -LARGURA/2 a +LARGURA/2 (e o mesmo em
 // profundidade); as paredes ficam em volta e são compartilhadas entre salas vizinhas.
